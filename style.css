@@ -230,7 +230,7 @@ background: rgba(0, 0, 0, .65);
 }
 .modal {
 position: relative;
-width: min(440px, calc(100% - 32px));
+width: 440px;
 max-height: 90vh;
 overflow: auto;
 background: var(--painel);

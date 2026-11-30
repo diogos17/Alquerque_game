@@ -266,7 +266,27 @@ class Jogo {
     $("btn-novo").addEventListener("click", () => this.novo());
     $("btn-empate").addEventListener("click", () => this.empate());
     $("btn-desistir").addEventListener("click", () => this.desistir());
-    document.addEventListener("keydown", (e) => { if (e.key === "Escape") location.hash = ""; });
+      document.addEventListener("keydown", (e) => { if (e.key === "Escape") location.hash = ""; });
+
+      const btnSubmit = document.getElementById(submitButton);
+      btnSubmit.onclick = async () => {
+	  const nick = document.getElementById("username").value.trim;
+	  const password = document.getElementById("password").value.trim;
+      }
+
+      if (typeof nick !== "string" || typeof password !== "string" || nick == null || password == null) {
+	  this.msg("O utilizador e a palavra-passe têm de ser texto não vazio.");
+	  return;
+      }
+
+      try {
+	  await register(nick,password);
+	  this.nick = nick;
+	  this.password = password;
+	  this.msg("Register bem sucedido.")
+      } catch(err) {
+	  this.msg("Erro na identificação.")
+      }
   }
 
   /* ---------- desenho ---------- */
