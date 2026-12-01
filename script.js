@@ -272,7 +272,7 @@ class Jogo {
       btnSubmit.onclick = async () => {
 	  const nick = document.getElementById("username").value.trim;
 	  const password = document.getElementById("password").value.trim;
-      }
+      
 
       if (typeof nick !== "string" || typeof password !== "string" || nick == null || password == null) {
 	  this.msg("O utilizador e a palavra-passe têm de ser texto não vazio.");
@@ -286,7 +286,7 @@ class Jogo {
 	  this.msg("Register bem sucedido.")
       } catch(err) {
 	  this.msg("Erro na identificação.")
-      }
+      }}
   }
 
   /* ---------- desenho ---------- */
