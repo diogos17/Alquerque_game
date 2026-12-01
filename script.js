@@ -1,196 +1,23 @@
 "use strict";
+import { register, join } from "./requests.js";
+import {IA} from "./IA.js";
+import {Tabuleiro} from "./Tabuleiro.js";
+
 
 const N = 5;
 const VAZIO = 0, AZUL = 1, VERMELHA = 2;
 const NOME = { [AZUL]: "Azuis", [VERMELHA]: "Vermelhas" };
 const NIVEIS = { 1: "Fácil", 2: "Médio", 3: "Difícil" };
-const DIRS = [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [-1, 1], [1, -1], [1, 1]];
+// const DIRS = [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [-1, 1], [1, -1], [1, 1]];
 
 const oposta = (cor) => (cor === AZUL ? VERMELHA : AZUL);
-const frente = (cor) => (cor === AZUL ? 1 : -1);        // sentido do avanço, em linhas
+// const frente = (cor) => (cor === AZUL ? 1 : -1);        // sentido do avanço, em linhas
 const chave = (r, c) => r * N + c;
 const nome = (p) => "abcde"[p[1]] + (N - p[0]);          // [0,0] -> "a5"
 const igual = (a, b) => a[0] === b[0] && a[1] === b[1];
 const alea = (l) => l[Math.floor(Math.random() * l.length)];
 
-/* ============================ Tabuleiro ============================ */
-class Tabuleiro {
-  constructor(g) {
-    this.g = g || Tabuleiro.inicial();
-  }
 
-  // Azuis em cima, vermelhas em baixo; só o centro fica vazio.
-  static inicial() {
-    const g = [];
-    for (let r = 0; r < N; r++) {
-      g.push([]);
-      for (let c = 0; c < N; c++) {
-        let v = VAZIO;
-        if (r < 2) v = AZUL;
-        else if (r > 2) v = VERMELHA;
-        else if (c < 2) v = AZUL;
-        else if (c > 2) v = VERMELHA;
-        g[r].push(v);
-      }
-    }
-    return g;
-  }
-
-  clone() { return new Tabuleiro(this.g.map((l) => l.slice())); }
-  static dentro(r, c) { return r >= 0 && r < N && c >= 0 && c < N; }
-  // Diagonais só existem a partir de posições com (r + c) par.
-  static temLinha(r, c, dr, dc) { return dr === 0 || dc === 0 || (r + c) % 2 === 0; }
-
-  conta(cor) { return this.g.flat().filter((v) => v === cor).length; }
-
-  pecas(cor) {
-    const l = [];
-    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (this.g[r][c] === cor) l.push([r, c]);
-    return l;
-  }
-
-  // Destinos de um movimento simples: adjacente, com linha, sem recuar.
-  simplesDe(r, c, cor) {
-    const res = [];
-    for (const [dr, dc] of DIRS) {
-      if (dr === -frente(cor)) continue;
-      const r2 = r + dr, c2 = c + dc;
-      if (Tabuleiro.temLinha(r, c, dr, dc) && Tabuleiro.dentro(r2, c2) && this.g[r2][c2] === VAZIO) res.push([r2, c2]);
-    }
-    return res;
-  }
-
-  // Saltos possíveis (um só salto) a partir de (r,c); vis = posições já ocupadas nesta jogada.
-  saltos(r, c, cor, vis) {
-    const res = [];
-    for (const [dr, dc] of DIRS) {
-      if (!Tabuleiro.temLinha(r, c, dr, dc)) continue;
-      const mr = r + dr, mc = c + dc, r2 = r + 2 * dr, c2 = c + 2 * dc;
-      if (!Tabuleiro.dentro(r2, c2)) continue;
-      if (this.g[mr][mc] === oposta(cor) && this.g[r2][c2] === VAZIO && !vis.has(chave(r2, c2))) {
-        res.push({ meio: [mr, mc], para: [r2, c2] });
-      }
-    }
-    return res;
-  }
-
-  pecasComCaptura(cor) {
-    return this.pecas(cor).filter(([r, c]) => this.saltos(r, c, cor, new Set([chave(r, c)])).length > 0);
-  }
-
-  movimentosSimples(cor) {
-    const l = [];
-    for (const [r, c] of this.pecas(cor)) for (const para of this.simplesDe(r, c, cor)) l.push({ de: [r, c], para });
-    return l;
-  }
-
-  // Todas as capturas (múltiplas) até não haver mais saltos. Cada uma: { de, passos: [{meio, para}] }
-  sequencias(cor) {
-    const out = [];
-    for (const [r, c] of this.pecas(cor)) this._seq([r, c], r, c, cor, new Set([chave(r, c)]), [], out);
-    return out;
-  }
-
-  _seq(de, r, c, cor, vis, passos, out) {
-    const js = this.saltos(r, c, cor, vis);
-    if (!js.length) {
-      if (passos.length) out.push({ de, passos: passos.slice() });
-      return;
-    }
-    for (const j of js) {
-      const [mr, mc] = j.meio, [pr, pc] = j.para;
-      this.g[pr][pc] = cor; this.g[r][c] = VAZIO; this.g[mr][mc] = VAZIO;
-      vis.add(chave(pr, pc)); passos.push(j);
-      this._seq(de, pr, pc, cor, vis, passos, out);
-      passos.pop(); vis.delete(chave(pr, pc));
-      this.g[r][c] = cor; this.g[pr][pc] = VAZIO; this.g[mr][mc] = oposta(cor);
-    }
-  }
-
-  aplica(m) {
-    let [r, c] = m.de;
-    const cor = this.g[r][c];
-    if (m.passos) {
-      for (const p of m.passos) {
-        this.g[r][c] = VAZIO;
-        this.g[p.meio[0]][p.meio[1]] = VAZIO;
-        this.g[p.para[0]][p.para[1]] = cor;
-        [r, c] = p.para;
-      }
-    } else {
-      this.g[r][c] = VAZIO;
-      this.g[m.para[0]][m.para[1]] = cor;
-    }
-  }
-
-  semJogadas(cor) {
-    return this.movimentosSimples(cor).length === 0 && this.pecasComCaptura(cor).length === 0;
-  }
-}
-
-/* ============================== IA ================================= */
-class IA {
-  constructor(nivel) { this.nivel = nivel; }
-
-  // Nível 1: aleatória. Nível 2: mistura aleatório / preferir capturas. Nível 3: minimax.
-  escolhe(tab, cor) {
-    const caps = tab.sequencias(cor);
-    const todos = caps.concat(tab.movimentosSimples(cor));
-    if (!todos.length) return null;
-    if (this.nivel === 1) return alea(todos);
-    if (this.nivel === 2) return caps.length && Math.random() < 0.6 ? alea(caps) : alea(todos);
-    return this.minimax(tab, cor, 4);
-  }
-
-  // Probabilidade de soprar uma peça quando é possível.
-  decideSoprar() { return Math.random() < { 1: 0.3, 2: 0.7, 3: 1 }[this.nivel]; } // 30% probabilidade na dif facil, 70% no medio e 100% no dificil
-
-  // Na pesquisa a captura é sempre obrigatória.
-  static movs(t, cor) {
-    const caps = t.sequencias(cor);
-    return caps.length ? caps : t.movimentosSimples(cor);
-  }
-
-  static avalia(t, cor) {
-    let s = 0;
-    for (let r = 0; r < N; r++) {
-      for (let c = 0; c < N; c++) {
-        const v = t.g[r][c];
-        if (!v) continue;
-        const avanco = v === AZUL ? r : N - 1 - r;
-        s += (v === cor ? 1 : -1) * (100 + 3 * avanco);
-      }
-    }
-    return s;
-  }
-
-  static negamax(t, cor, prof, alfa, beta) {
-    if (prof === 0) return IA.avalia(t, cor);
-    const movs = IA.movs(t, cor);
-    if (!movs.length) return -10000 - prof;      // sem jogadas: perde (quanto mais cedo, pior)
-    let melhor = -Infinity;
-    for (const m of movs) {
-      const c = t.clone();
-      c.aplica(m);
-      melhor = Math.max(melhor, -IA.negamax(c, oposta(cor), prof - 1, -beta, -alfa));
-      alfa = Math.max(alfa, melhor);
-      if (alfa >= beta) break;
-    }
-    return melhor;
-  }
-
-  minimax(tab, cor, prof) {
-    const movs = IA.movs(tab, cor).sort(() => Math.random() - 0.5);   // desempate aleatório
-    let melhor = null, vm = -Infinity;
-    for (const m of movs) {
-      const c = tab.clone();
-      c.aplica(m);
-      const v = -IA.negamax(c, oposta(cor), prof - 1, -Infinity, Infinity);
-      if (v > vm) { vm = v; melhor = m; }
-    }
-    return melhor;
-  }
-}
 
 /* ============================ Interface ============================ */
 const pct = (i) => (40 + 100 * i) / 4.8;     // posição (em %) da linha/coluna i dentro do tabuleiro
@@ -221,6 +48,7 @@ class Jogo {
   constructor() {
     this.humano = VERMELHA;
     this.pc = AZUL;
+    this.adversario = ""; // saber se estamos a jogar contra IA ou outro jogador
     this.ativo = false;
     this.tab = new Tabuleiro();
     this.sopravel = [];     // peças do último jogador a mover que podem ser sopradas
@@ -228,6 +56,7 @@ class Jogo {
     this.seq = null;        // captura múltipla em curso
     this.vez = this.humano;
     this.nota = "";
+    this.jogoId = "";
     this.numeroRonda = 0;
     this.caixa = $("tabuleiro");
     this.constroiTabuleiro();
@@ -266,27 +95,26 @@ class Jogo {
     $("btn-novo").addEventListener("click", () => this.novo());
     $("btn-empate").addEventListener("click", () => this.empate());
     $("btn-desistir").addEventListener("click", () => this.desistir());
-      document.addEventListener("keydown", (e) => { if (e.key === "Escape") location.hash = ""; });
+    // $("btn-sair").addEventListener("click", () => this.sair());
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") location.hash = ""; });
 
-      const btnSubmit = document.getElementById(submitButton);
-      btnSubmit.onclick = async () => {
-	  const nick = document.getElementById("username").value.trim;
-	  const password = document.getElementById("password").value.trim;
-      
-
-      if (typeof nick !== "string" || typeof password !== "string" || nick == null || password == null) {
-	  this.msg("O utilizador e a palavra-passe têm de ser texto não vazio.");
-	  return;
-      }
+    const btnSubmit = $('submitButton');
+    btnSubmit.onclick = async (e) => {
+      e.preventDefault(); // nao recarregar a página
+      const nick = document.getElementById("username").value.trim();
+      const password = document.getElementById("password").value.trim();
 
       try {
-	  await register(nick,password);
-	  this.nick = nick;
-	  this.password = password;
-	  this.msg("Register bem sucedido.")
+        await register(nick,password);
+        this.nick = nick;
+        this.password = password;
+        this.msg("Sessão iniciada como " + this.nick + ".");
       } catch(err) {
-	  this.msg("Erro na identificação.")
-      }}
+        this.msg("Erro na identificação.");
+      }
+      location.hash = ""; // fecha a sobreposição para se ver a mensagem
+    }
+
   }
 
   /* ---------- desenho ---------- */
@@ -390,12 +218,29 @@ class Jogo {
   }
 
   /* ---------- fluxo do jogo ---------- */
-  novo() {
+  async novo() { // chamada quando se clica no botao de novo jogo
     clearTimeout(this.timer);
     this.tab = new Tabuleiro();
-    this.nivel = Number($("cfg-nivel").value);
-    this.ia = new IA(this.nivel);
-    this.vez = Number($("cfg-primeiro").value);
+    if ($('cfg-adversario').value == 'pc') {
+      this.adversario = "pc";
+      this.nivel = Number($("cfg-nivel").value);
+      this.ia = new IA(this.nivel);
+      this.vez = Number($("cfg-primeiro").value);
+    }
+    else {
+      this.adversario="human";
+      if (!this.nick) {  // ainda não fez login
+        return this.msg("Tens de entrar antes de jogar online.");
+      }
+      try {
+        const resposta = await join(31, this.nick, this.password);
+        this.jogoId = resposta.game;     // string a identificar o jogo
+        this.msg("À espera de um adversário…");
+      } catch (err) {
+        this.msg("Erro ao entrar no jogo: " + err.message);
+      }
+      return; 
+    }
     this.ativo = true;
     this.sopravel = [];
     this.semCaptura = 0;
@@ -414,6 +259,9 @@ class Jogo {
     if (this.tab.semJogadas(this.vez)) {
       return this.fim(oposta(this.vez), `${NOME[this.vez]} sem jogadas válidas.`);
     }
+    if (this.adversario == 'human') {
+      this.afkTimer = setTimeout(() => handleAFK(), 120000);
+    }
     this.capsInicio = this.tab.pecasComCaptura(this.vez);
     if (this.vez === this.humano) {
       if (this.semCaptura >= this.proximaProposta) {
@@ -430,8 +278,33 @@ class Jogo {
     } else {
       this.atualiza();
       this.msg(`${this.nota} O computador está a pensar…`.trim());
-      this.timer = setTimeout(() => this.jogaPC(), 700);
+      this.timer = setTimeout(() => this.jogaPC(), 1000);
     }
+  }
+
+  async handleAFK() {
+    this.msg("Foste desconectado por inatividade.");
+    this.fim(oposta(this.vez), "Desconectado por inatividade.");
+  
+    try {
+        const resposta = await leave(this.nick, this.password, this.jogoId);
+      } catch (err) {
+        this.msg("Erro ao desconectar do jogo: " + err.message);
+    }
+  }
+
+  async sair() {
+    if (!this.ativo) {
+      this.msg("Não há jogo a decorrer.");
+      return;
+    }
+    
+    try {
+      const resposta = await leave(this.nick, this.password, this.jogoId);
+    } catch (err) {
+      this.msg("Erro ao sair do jogo: " + err.message);
+    }
+    
   }
 
   // Fim da jogada de this.vez: calcula as peças sopráveis e passa a vez.
@@ -607,4 +480,4 @@ class Jogo {
   }
 }
 
-new Jogo();
+var j = new Jogo();

@@ -5,8 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Alquerque</title>
     <link rel="stylesheet" href="style.css" />
-    <script src="script.js" defer></script>
-    <script src="requests.js" defer></script>
+    <script type="module" src="script.js" ></script>
   </head>
   <body>
     <!-- ========== CABEÇALHO: logotipo + comandos ========== -->
@@ -144,7 +143,7 @@
           >Adversário
           <select id="cfg-adversario">
             <option value="pc">Computador</option>
-            <option value="outro" disabled>Outro jogador (2.ª entrega)</option>
+            <option value="human">Outro jogador</option>
           </select>
         </label>
         <label
@@ -175,12 +174,12 @@
 
         <form>
           <label>Nome de utilizador
-            <input type="text" id="username" name="username"/>
+            <input type="text" id="username" name="username" autocomplete="username" required/>
           </label>
           <label>Palavra-passe 
-            <input type="password" id="password" name="password"/>
+            <input type="password" id="password" name="password" autocomplete="current-password" required/>
           </label>
-          <input id="submitButton" type="submit" class="btn btn-primario" value="Submit" />     <!-- visual bugs need fixing -->
+          <button type="submit" id="submitButton" class="btn btn-primario">Entrar</button>
         </form>
 
       </section>

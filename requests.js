@@ -1,6 +1,7 @@
-const server_url = 'http://twserver.alunos.dcc.fc.up.pt';
+const server_url = 'http://twserver.alunos.dcc.fc.up.pt:8008';
+// const server_url = 'http://localhost:8000';
 
-async function message(response) {
+export async function message(response) {
     if (response.ok) {
         let msg = await response.json();
 
@@ -14,7 +15,7 @@ async function message(response) {
     }
 }
 
-async function register(nick, password) {
+export async function register(nick, password) {
     const response = await fetch(`${server_url}/register`, {
         method: 'POST',
         body: JSON.stringify({ nick, password })
@@ -23,7 +24,7 @@ async function register(nick, password) {
     return await message(response);
 }
 
-async function join(group, nick, password) {
+export async function join(group, nick, password) {
     const response = await fetch(`${server_url}/join`, {
         method: 'POST',
         body: JSON.stringify({ group, nick, password })
@@ -32,7 +33,7 @@ async function join(group, nick, password) {
     return await message(response);
 }
 
-async function leave(nick, password,game) {
+export async function leave(nick, password, game) {
     const response = await fetch(`${server_url}/leave`, {
         method: 'POST',
         body: JSON.stringify({ nick, password, game })
@@ -41,7 +42,7 @@ async function leave(nick, password,game) {
     return await message(response);
 }
 
-async function draw(nick, password, game) {
+export async function draw(nick, password, game) {
     const response = await fetch(`${server_url}/draw`, {
         method: 'POST',
         body: JSON.stringify({ nick, password, game })
@@ -50,7 +51,7 @@ async function draw(nick, password, game) {
     return await message(response);
 }
 
-async function notify(nick, password, game, position) {
+export async function notify(nick, password, game, position) {
     const response = await fetch(`${server_url}/notify`, {
         method: 'POST',
         body: JSON.stringify({ nick, password, game, position })
@@ -59,7 +60,7 @@ async function notify(nick, password, game, position) {
     return await message(response);
 }
 
-async function ranking(group) {
+export async function ranking(group) {
     const response = await fetch(`${server_url}/ranking`, {
         method: 'POST',
         body: JSON.stringify({ group })
