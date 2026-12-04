@@ -69,4 +69,21 @@ export async function ranking(group) {
     return await message(response);
 }
 
-// TODO função update
+export function newEventSource(game, nick, errorFunc, msgFunc) {
+    const url = `${server_url}/update?nick=${encodeURIComponent(nick)}&game=${encodeURIComponent(game)}`;
+    const eventSource = new EventSource(url);
+
+    eventSource.onmessage = (event) => {
+        const data = JSON.parse(event.data);
+        if (data.error) {
+            errorFunc(new Error(data.error));
+            return ;
+        }
+        msgFunc(data);
+    }
+
+    eventSource.onerror = (err) => {errorFunc(err); };
+
+    return eventSource;
+}
+

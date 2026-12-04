@@ -1,5 +1,5 @@
 "use strict";
-import { register, join } from "./requests.js";
+import { register, join, notify, draw, newEventSource, leave } from "./requests.js";
 import {IA} from "./IA.js";
 import {Tabuleiro} from "./Tabuleiro.js";
 
@@ -46,15 +46,16 @@ const descreve = (m) => (m.passos ? [nome(m.de), ...m.passos.map((p) => nome(p.p
 
 class Jogo {
   constructor() {
-    this.humano = VERMELHA;
-    this.pc = AZUL;
-    this.adversario = ""; // saber se estamos a jogar contra IA ou outro jogador
+    this.player = VERMELHA;
+    this.adversario = AZUL;
+    this.online = false; // saber se estamos a jogar contra IA ou outro jogador
+    this.position = null; // objeto a enviar no notify
     this.ativo = false;
     this.tab = new Tabuleiro();
     this.sopravel = [];     // peças do último jogador a mover que podem ser sopradas
     this.sel = null;        // peça selecionada
     this.seq = null;        // captura múltipla em curso
-    this.vez = this.humano;
+    this.vez = this.player; // usado apenas no jogo offline com IA
     this.nota = "";
     this.jogoId = "";
     this.numeroRonda = 0;
@@ -121,7 +122,7 @@ class Jogo {
   desenha() {
     this.gMarcas.replaceChildren();
     this.gPecas.replaceChildren();
-    const mostraSopro = this.ativo && this.vez === this.humano && !this.jaSoprou && !this.sel && !this.seq;
+    const mostraSopro = this.ativo && this.vez === this.player && !this.jaSoprou && !this.sel && !this.seq;
     for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
       const v = this.tab.g[r][c];
       if (!v) continue;
@@ -134,11 +135,11 @@ class Jogo {
   }
 
   destinos() {
-    if (!this.ativo || this.vez !== this.humano || !this.sel) return [];
+    if (!this.ativo || this.vez !== this.player || !this.sel) return [];
     const [r, c] = this.sel;
     const vis = this.seq ? this.seq.vis : new Set([chave(r, c)]);
-    const saltos = this.tab.saltos(r, c, this.humano, vis).map((j) => j.para);
-    return this.seq ? saltos : this.tab.simplesDe(r, c, this.humano).concat(saltos);
+    const saltos = this.tab.saltos(r, c, this.player, vis).map((j) => j.para);
+    return this.seq ? saltos : this.tab.simplesDe(r, c, this.player).concat(saltos);
   }
 
   atualiza() {
@@ -148,12 +149,135 @@ class Jogo {
     $("jog-vermelha").classList.toggle("ativo", this.ativo && this.vez === VERMELHA);
     $("btn-empate").textContent = this.empateProposto ? "Aceitar empate" : "Propor empate";
     let modo = "inativo";
-    if (this.ativo) modo = this.vez !== this.humano ? "espera" : this.seq ? "captura" : this.sel ? "destino" : "selecionar";
+    if (this.ativo) modo = this.vez !== this.player ? "espera" : this.seq ? "captura" : this.sel ? "destino" : "selecionar";
     this.caixa.dataset.modo = modo;       // o CSS muda o cursor consoante o modo
     this.desenha();
   }
 
   msg(t) { $("mensagens").textContent = t; }
+
+  updateError(err) {
+    console.error(err);
+    this.msg("Perdeu-se a ligação ao servidor.");
+  }
+
+  updateMessage(data) {
+    console.log("update:", data);   //debug
+    const vezServidor = data.turn === this.nick ? this.player : this.adversario;
+    if (!this.ativo){ // iniciar jogo online
+      this.ativo = true;
+      this.sopravel = [];
+      this.semCaptura = 0;
+      this.proximaProposta = 30;
+      this.empateProposto = false;
+      this.nota = "";
+      this.numeroRonda = 0;
+      $("lista-movimentos").replaceChildren();
+      this.msg("Jogo encontrado.");
+      this.player = VERMELHA; // localmente sou sempre as vermelhas, talvez mudar isto depois
+      this.adversario = AZUL;
+      this.eco = [];
+      this.advSel = null; 
+      this.advMov = null;
+      this.nickAdv = Object.keys(data.players).find((n) => n !== this.nick); // guardar nome do adversario
+      this.rodar = data.players[this.nick] === "Red";
+      this.vez = data.initial === this.nick ? this.player : this.adversario;
+      this.iniciaJogada();
+    }
+    else { // so verifico os movimentos do adversario porque os outros sao feitos localmente(perguntar ao professor se isto e correto)
+      if (!data.position) return ; // por enquanto fica assim 
+      const { row, column } = data.position; 
+      if (this.eco.length && igual(this.eco[0], [row, column])) {
+        this.eco.shift();                               // eco de uma posição minha: ignorar
+        return;
+      }
+      const [r,c] = this.srv(row, column);
+      this.posicaoAdv(r, c);
+      if (data.turn === this.nick) this.fimJogadaAdv(data);   // o turno voltou para mim
+      
+      
+      // if (this.vez !== vezServidor) { // turno mudou
+      //   if (vezServidor === this.player) { 
+      //     if (this.tab.g[r][c] == VAZIO) { // jogador online fez movimento simples
+      //       const mov = { de: this.sel, para: [r, c] }; 
+      //       this.tab.aplica(mov);
+      //       this.log(`${this.nickAdv}: ${descreve(mov)}`, this.adversario);
+      //       this.sel = null;
+      //       return this.terminaJogada(mov); // troca a vez e inicia jogada do player local
+      //     }
+      //     // jogador online fez captura multipla e o recebido aqui foi a repeticao da ultima posicao
+      //     this.vez = vezServidor;
+      //     return this.iniciaJogada(); // so inicia a jogada quando troca pra mim
+      //     // this.sel = null;
+      //   }
+      // }
+      // // chega aqui se nao for a primeira jogada do turno
+
+      // if (vezServidor === this.adversario) {
+      //   if (this.tab.g[data.position.row][data.position.column] === this.player ) // se a peça selecionada é nossa, sopra
+      //     this.soprar(this.adversario, data.position.row, data.position.column); // verificar se isto esta bem
+      //   else if (this.sel !== null){ // tanto faz verificar com a peça selecionada ou se a posicao que vem e um espaço vazio 
+      //   // mas vou deixar assim para ver se estou a fazer bem a gestao da this.sel
+      //     // captura multipla do adversario, aplica movimento por movimento
+      //     const mov = { de: this.sel, para: [r, c] }; 
+      //     this.tab.aplica(mov);
+      //     this.log(`${this.nickAdv}: ${descreve(mov)}`, this.adversario);
+      //   }
+      //   this.sel = [r, c]; // atualiza peça selecionada tanto para multipla como para a primeira peça recevida
+      // }
+      
+    }
+  }
+
+  // funcao para rodar as peças do que joga de red no server
+  srv(r, c) { return this.rodar ? [4 - r, 4 - c] : [r, c]; }
+
+  posicaoAdv(r, c) {
+    const v = this.tab.g[r][c];
+    if (!this.advSel) {                               // primeira posição, ou a seguir a um sopro
+      if (v === this.player) this.sopraPeca(this.adversario, r, c);   // peça minha: sopro
+      else if (v === this.adversario) {               // peça dele: é a que vai mover
+        this.advSel = [r, c];
+        this.advMov = { de: [r, c], passos: [] };
+      }
+      return;
+    }
+    if (igual(this.advSel, [r, c])) return;           // repetição: marca o fim da captura
+    const [sr, sc] = this.advSel;
+    if (Math.max(Math.abs(r - sr), Math.abs(c - sc)) === 1) {   // distância 1: movimento simples
+      this.advMov = { de: [sr, sc], para: [r, c] };
+      this.tab.aplica(this.advMov);
+    } else {                                           // distância 2: salto
+      const passo = { meio: [(sr + r) / 2, (sc + c) / 2], para: [r, c] };
+      this.tab.aplica({ de: [sr, sc], passos: [passo] });
+      this.advMov.passos.push(passo);
+      this.advSel = [r, c];
+    }
+    this.atualiza();                                  // aqui é o sítio para chamar a animação
+  }
+
+
+  fimJogadaAdv(data) {
+    const mov = this.advMov;
+    this.advSel = null;
+    this.advMov = null;
+    if (!mov) return;
+    this.log(`${this.nickAdv}: ${descreve(mov)}`, this.adversario);
+    this.confereTabuleiro(data);
+    this.terminaJogada(mov);        // this.vez ainda é o adversário: calcula o que posso soprar e inicia a minha jogada
+  }
+
+  confereTabuleiro(data) {
+    const mapa = { [data.players[this.nick]]: this.player, [data.players[this.nickAdv]]: this.adversario };
+    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+      const [sr, sc] = this.srv(r, c);
+      const esperado = mapa[data.pieces[sr][sc]] ?? VAZIO;
+      if (this.tab.g[r][c] !== esperado) {
+        console.warn("Diferença em", r, c);
+        this.tab.g[r][c] = esperado;
+      }
+    }
+  }
 
   // Histórico Movimentos
 
@@ -221,50 +345,56 @@ class Jogo {
   async novo() { // chamada quando se clica no botao de novo jogo
     clearTimeout(this.timer);
     this.tab = new Tabuleiro();
+    this.eventSource?.close(); // caso o utilizador clique no botao de novo jogo sem ter acabado o antigo
+    this.ativo = false;
     if ($('cfg-adversario').value == 'pc') {
-      this.adversario = "pc";
+      this.online = false;
       this.nivel = Number($("cfg-nivel").value);
       this.ia = new IA(this.nivel);
       this.vez = Number($("cfg-primeiro").value);
+      this.ativo = true;
+      this.sopravel = [];
+      this.semCaptura = 0;
+      this.proximaProposta = 30;
+      this.empateProposto = false;
+      this.nota = "";
+      this.numeroRonda = 0;
+      $("lista-movimentos").replaceChildren();
+      this.iniciaJogada();
     }
     else {
-      this.adversario="human";
+      this.online=true;
       if (!this.nick) {  // ainda não fez login
         return this.msg("Tens de entrar antes de jogar online.");
       }
       try {
         const resposta = await join(31, this.nick, this.password);
         this.jogoId = resposta.game;     // string a identificar o jogo
+        this.eventSource = newEventSource(this.jogoId, this.nick, (err) => this.updateError(err), (data) => this.updateMessage(data));
         this.msg("À espera de um adversário…");
       } catch (err) {
         this.msg("Erro ao entrar no jogo: " + err.message);
       }
       return; 
     }
-    this.ativo = true;
-    this.sopravel = [];
-    this.semCaptura = 0;
-    this.proximaProposta = 30;
-    this.empateProposto = false;
-    this.nota = "";
-    this.numeroRonda = 0;
-    $("lista-movimentos").replaceChildren();
-    this.iniciaJogada();
+    
   }
 
   iniciaJogada() {
     this.sel = null;
     this.seq = null;
     this.jaSoprou = false;
+    clearTimeout(this.afkTimer);
     if (this.tab.semJogadas(this.vez)) {
       return this.fim(oposta(this.vez), `${NOME[this.vez]} sem jogadas válidas.`);
     }
-    if (this.adversario == 'human') {
-      this.afkTimer = setTimeout(() => handleAFK(), 120000);
-    }
+    
     this.capsInicio = this.tab.pecasComCaptura(this.vez);
-    if (this.vez === this.humano) {
-      if (this.semCaptura >= this.proximaProposta) {
+    if (this.vez === this.player) {
+      if (this.online) { // timeout de 2mins a jogar online
+        this.afkTimer = setTimeout(() => this.handleAFK(), 120000);
+      }
+      if (this.semCaptura >= this.proximaProposta && !this.online) {
         this.empateProposto = true;
         this.proximaProposta += 20;
         this.nota += " O computador propõe empate («Aceitar empate» para aceitar).";
@@ -275,36 +405,22 @@ class Jogo {
       this.nota = "";
       this.msg(t.trim());
       this.atualiza();
-    } else {
-      this.atualiza();
+    } else if (!this.online){
       this.msg(`${this.nota} O computador está a pensar…`.trim());
       this.timer = setTimeout(() => this.jogaPC(), 1000);
+    } else {
+      this.msg("Vez do adversário.");
     }
+    this.atualiza();
   }
 
   async handleAFK() {
-    this.msg("Foste desconectado por inatividade.");
-    this.fim(oposta(this.vez), "Desconectado por inatividade.");
-  
     try {
-        const resposta = await leave(this.nick, this.password, this.jogoId);
+      const resposta = await leave(this.nick, this.password, this.jogoId);
+      this.fim(oposta(this.vez), "Desconectado por inatividade.");
       } catch (err) {
         this.msg("Erro ao desconectar do jogo: " + err.message);
     }
-  }
-
-  async sair() {
-    if (!this.ativo) {
-      this.msg("Não há jogo a decorrer.");
-      return;
-    }
-    
-    try {
-      const resposta = await leave(this.nick, this.password, this.jogoId);
-    } catch (err) {
-      this.msg("Erro ao sair do jogo: " + err.message);
-    }
-    
   }
 
   // Fim da jogada de this.vez: calcula as peças sopráveis e passa a vez.
@@ -323,15 +439,16 @@ class Jogo {
       this.semCaptura++;
     }
     this.sopravel = pos;
-    if (cor === this.humano) this.empateProposto = false;
+    if (cor === this.player) this.empateProposto = false;
+    clearTimeout(this.afkTimer);
     this.vez = oposta(cor);
     this.iniciaJogada();
   }
 
-  /* ---------- interação do jogador (modos do tabuleiro) ---------- */
-  clique(r, c) {
-    if (!this.ativo || this.vez !== this.humano) return;
-    const h = this.humano;
+  async clique(r, c) {
+    if (this.aEnviar) return ; // se estiver a enviar uma posicao ao servidor, nao deixar fazer outra jogada
+    if (!this.ativo || this.vez !== this.player) return;
+    const h = this.player;
     const v = this.tab.g[r][c];
 
     if (this.seq) return this.cliqueSequencia(r, c);
@@ -349,29 +466,55 @@ class Jogo {
 
     const [sr, sc] = this.sel;
     if (this.tab.simplesDe(sr, sc, h).some((p) => igual(p, [r, c]))) {      // movimento simples
-      const mov = { de: this.sel, para: [r, c] };
+      if (!(await this.envia(this.sel))) return;
+      if (!(await this.envia([r, c]))) return;
+      const mov = { de: [sr, sc], para: [r, c] }; 
       this.tab.aplica(mov);
       this.log(`${NOME[h]}: ${descreve(mov)}`, h);
       return this.terminaJogada(mov);
     }
     const salto = this.tab.saltos(sr, sc, h, new Set([chave(sr, sc)])).find((j) => igual(j.para, [r, c]));
     if (salto) {                                 // primeira captura
+      if (!(await this.envia(this.sel))) return;
+      if (!(await this.envia([r, c]))) return;
       this.seq = { de: [sr, sc], vis: new Set([chave(sr, sc)]), passos: [] };
       return this.saltaSeq(salto);
     }
     this.msg("Jogada inválida: só podes mover para uma posição ligada por linha, sem recuar, ou saltar sobre uma peça adversária.");
   }
 
-  cliqueSequencia(r, c) {
+  // Envia posições ao servidor, uma a uma e por ordem. Devolve false se alguma falhar.
+  async envia(posicao) {
+    if (!this.online) return true;
+    this.aEnviar = true;
+    const [r, c] = this.srv(posicao[0], posicao[1]);
+    this.eco.push([r, c]);  // vou receber o eco desta posição
+    try {
+      await notify(this.nick, this.password, this.jogoId, {row: r, column: c});
+      console.log("A enviar a peça (" + r + "," + c +"). ") // debug 
+      return true;
+    } catch (err) {
+      this.eco.pop(); 
+      this.msg("Erro a comunicar com o servidor na peça (" + r + "," + c +"): " + err.message);
+      return false;
+    } finally {
+      this.aEnviar = false;
+    }
+  }
+
+  async cliqueSequencia(r, c) {
     const [ar, ac] = this.sel;
     if (igual(this.sel, [r, c])) return this.fimSequencia();
-    const salto = this.tab.saltos(ar, ac, this.humano, this.seq.vis).find((j) => igual(j.para, [r, c]));
-    if (salto) return this.saltaSeq(salto);
+    const salto = this.tab.saltos(ar, ac, this.player, this.seq.vis).find((j) => igual(j.para, [r, c]));
+    if (salto) {
+      if (!(await this.envia([r, c]))) return ; // enviar posicao do salto ao server
+      return this.saltaSeq(salto);
+    }
     this.msg("Captura inválida. Escolhe uma posição assinalada ou clica na peça para terminar a jogada.");
   }
 
   saltaSeq(j) {
-    const h = this.humano;
+    const h = this.player;
     const [r, c] = this.sel;
     this.tab.g[r][c] = VAZIO;
     this.tab.g[j.meio[0]][j.meio[1]] = VAZIO;
@@ -384,21 +527,33 @@ class Jogo {
     this.atualiza();
   }
 
-  fimSequencia() {
+  async fimSequencia() {
+    if (!(await this.envia(this.sel))) return; // enviar repetição de ultima posicao ao server
     const mov = { de: this.seq.de, passos: this.seq.passos };
-    this.log(`${NOME[this.humano]}: ${descreve(mov)}`, this.humano);
+    this.log(`${NOME[this.player]}: ${descreve(mov)}`, this.player);
     this.seq = null;
     this.sel = null;
     this.terminaJogada(mov);
   }
 
-  soprar(r, c) {
+  async soprar(r, c) { // so quando sou eu a soprar
+    if (!(await this.envia([r, c]))) return; // enviar posicao da peça soprada e nao efetuar mudanças no tabuleiro se der erro
+    this.sopraPeca(this.player, r, c);
+  }
+
+  sopraPeca(player, r, c) { // para o sopro adversario online
     this.tab.g[r][c] = VAZIO;
     this.jaSoprou = true;
     this.sopravel = [];
     this.capsInicio = this.tab.pecasComCaptura(this.vez);
-    this.log(`${NOME[this.humano]} sopram ${nome([r, c])}`);
-    this.msg(`Sopraste a peça em ${nome([r, c])}. Agora faz a tua jogada.`);
+    this.log(`${NOME[player]} sopram ${nome([r, c])}`);
+    if (this.online) {
+      let username = (player === this.player) ? this.nick : this.nickAdv;
+      this.msg(`${username } sopra a peça em ${nome([r, c])}.`);
+    }
+    else {
+      this.msg(`Sopraste a peça em ${nome([r, c])}.`);
+    }
     this.atualiza();
   }
 
@@ -410,42 +565,62 @@ class Jogo {
       const p = alea(this.sopravel);
       this.tab.g[p[0]][p[1]] = VAZIO;
       this.sopravel = [];
-      this.capsInicio = this.tab.pecasComCaptura(this.pc);
-      this.log(`${NOME[this.pc]} sopram ${nome(p)}`);
+      this.capsInicio = this.tab.pecasComCaptura(this.adversario);
+      this.log(`${NOME[this.adversario]} sopram ${nome(p)}`);
       nota = `O computador soprou a tua peça em ${nome(p)}. `;
     }
-    const mov = this.ia.escolhe(this.tab, this.pc);
-    if (!mov) return this.fim(this.humano, "O computador ficou sem jogadas.");
+    const mov = this.ia.escolhe(this.tab, this.adversario);
+    if (!mov) return this.fim(this.player, "O computador ficou sem jogadas.");
     this.tab.aplica(mov);
-    this.log(`${NOME[this.pc]}: ${descreve(mov)}`, this.pc);
+    this.log(`${NOME[this.adversario]}: ${descreve(mov)}`, this.adversario);
     this.nota = `${nota}O computador jogou ${descreve(mov)}.`;
     this.terminaJogada(mov);
   }
 
   /* ---------- comandos ---------- */
-  empate() {
+  async empate() {
     if (!this.ativo) return this.msg("Não há jogo a decorrer.");
-    if (this.vez !== this.humano) return this.msg("Só podes propor empate na tua vez.");
-    if (this.empateProposto) return this.fim(null, "Empate por acordo.");
-    if (this.tab.conta(this.pc) <= this.tab.conta(this.humano)) return this.fim(null, "O computador aceitou o empate.");
+    // if (this.vez !== this.player) return this.msg("Só podes propor empate na tua vez.");
+    if (this.online) {
+      try {
+        await draw(this.nick, this.password, this.jogoId);
+        if (this.empateProposto) return this.fim(null, "Empate por acordo."); 
+        return ;
+      }
+      catch (err) {
+        this.msg("Erro ao enviar pedido de empate: " + err.message);
+        return ;
+      }
+    }
+    if (this.tab.conta(this.adversario) <= this.tab.conta(this.player)) return this.fim(null, "O computador aceitou o empate.");
     this.msg("O computador recusou o empate.");
   }
 
-  desistir() {
+  async desistir() {
     if (!this.ativo) return this.msg("Não há jogo a decorrer.");
-    this.fim(this.pc, "Desististe do jogo.");
+    if (this.online) {
+      try {
+        const resposta = await leave(this.nick, this.password, this.jogoId);
+        } catch (err) {
+          this.msg("Erro ao desconectar do jogo: " + err.message);
+      }
+    }
+    this.fim(this.adversario, "Desististe do jogo.");
   }
 
   fim(vencedor, motivo) {
+    if (this.online)
+      this.eventSource.close();
     clearTimeout(this.timer);
+    clearTimeout(this.afkTimer);
     this.ativo = false;
     this.seq = null;
     this.sel = null;
     this.empateProposto = false;
-    const t = vencedor === null ? "Empate. " : vencedor === this.humano ? "Ganhaste! " : "Perdeste. ";
+    const t = vencedor === null ? "Empate. " : vencedor === this.player ? "Ganhaste! " : "Perdeste. ";
     this.msg(t + motivo + " Carrega em «Novo jogo» para jogar outra vez.");
     this.log(t + motivo);
-    this.regista(vencedor);
+    if (!this.online) this.regista(vencedor);
     this.atualiza();
   }
 
@@ -457,7 +632,7 @@ class Jogo {
   regista(vencedor) {
     const d = Jogo.lerClassif();
     const e = d[this.nivel] || { v: 0, d: 0, e: 0 };
-    e[vencedor === null ? "e" : vencedor === this.humano ? "v" : "d"]++;
+    e[vencedor === null ? "e" : vencedor === this.player ? "v" : "d"]++;
     d[this.nivel] = e;
     try { localStorage.setItem(CHAVE_CLASSIF, JSON.stringify(d)); } catch (err) { /* sem armazenamento */ }
     this.renderClassificacoes();
@@ -480,4 +655,4 @@ class Jogo {
   }
 }
 
-var j = new Jogo();
+new Jogo();
