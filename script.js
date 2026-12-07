@@ -185,6 +185,12 @@ class Jogo {
       this.iniciaJogada();
     }
     else { // so verifico os movimentos do adversario porque os outros sao feitos localmente(perguntar ao professor se isto e correto)
+      if ("acceptedDraw in data")
+        return this.atualizarDraw(data.acceptedDraw);
+      if ("winner" in data) {
+        const winner = data.winner === this.nick ? this.player : this.adversario;
+        return this.fim(winner, "");
+      }
       if (!data.position) return ; // por enquanto fica assim 
       const { row, column } = data.position; 
       if (this.eco.length && igual(this.eco[0], [row, column])) {
@@ -226,6 +232,21 @@ class Jogo {
       //   this.sel = [r, c]; // atualiza peça selecionada tanto para multipla como para a primeira peça recevida
       // }
       
+    }
+  }
+
+
+  atualizarDraw(players) { // gerir empates no jogo online
+    if (this.nick in players && this.adversario in players) {
+      this.fim(null, "");
+    }
+    else if (this.nick in players) {
+      $("btn-empate").textContent = "Pedido enviado!";
+      this.msg("Pediste empate ao teu adversário.");
+    }
+    else {
+      $("btn-empate").textContent = "Aceitar empate";
+      this.msg("O teu adversário sugeriu um empate, clica em 'Aceitar empate' se quiseres.");
     }
   }
 
