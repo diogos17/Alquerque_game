@@ -184,6 +184,7 @@ class Jogo {
       this.advSel = null; 
       this.advMov = null;
       this.nickAdv = Object.keys(data.players).find((n) => n !== this.nick); // guardar nome do adversario
+      document.getElementById("adversarioNick").textContent = this.nickAdv;
       this.rodar = data.players[this.nick] === "Red";
       this.vez = data.initial === this.nick ? this.player : this.adversario;
       this.iniciaJogada();
@@ -191,8 +192,8 @@ class Jogo {
     else { // so verifico os movimentos do adversario porque os outros sao feitos localmente(perguntar ao professor se isto e correto)
       if ("acceptedDraw" in data)
         return this.atualizarDraw(data.acceptedDraw);
-      this.empateEnviado = false;
-      this.empateProposto = false;
+      // this.empateEnviado = false;
+      // this.empateProposto = false; // comentei isto porque o servidor guarda estado mesmo apos a jogada
       if ("winner" in data) {
         const winner = data.winner === this.nick ? this.player : this.adversario;
         return this.fim(winner, "");
@@ -367,6 +368,7 @@ class Jogo {
     this.eventSource?.close(); // caso o utilizador clique no botao de novo jogo sem ter acabado o antigo
     this.ativo = false;
     if ($('cfg-adversario').value == 'pc') {
+      $("adversarioNick").textContent = "Computador";
       this.online = false;
       this.nivel = Number($("cfg-nivel").value);
       this.ia = new IA(this.nivel);
@@ -387,6 +389,7 @@ class Jogo {
       if (!this.nick) {  // ainda não fez login
         return this.msg("Tens de entrar antes de jogar online.");
       }
+      document.getElementById("player1").textContent = this.nick;
       try {
         const resposta = await join(31, this.nick, this.password);
         this.jogoId = resposta.game;     // string a identificar o jogo
@@ -458,7 +461,7 @@ class Jogo {
       this.semCaptura++;
     }
     this.sopravel = pos;
-    if (cor === this.player) this.empateProposto = false;
+    // if (cor === this.player) this.empateProposto = false;
     clearTimeout(this.afkTimer);
     this.vez = oposta(cor);
     this.iniciaJogada();
