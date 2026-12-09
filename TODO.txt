@@ -4,3 +4,8 @@ Fim local no online. O iniciaJogada chama fim quando semJogadas. Online, é melh
 O draw e a proposta local de empate ("O computador propõe empate") só fazem sentido contra a IA. Põe o bloco semCaptura >= proximaProposta dentro de if (!this.online).
 Aplicar só o movimento do adversário (e não o teu) é uma boa escolha: o teu é aplicado localmente depois do notify correr bem, e o confereTabuleiro apanha qualquer desencontro. É uma pergunta que podes confirmar com o professor.
 
+
+
+mudar a posicao do movimento a partir do update tambem no local
+mudar as cores pra ficar direitinho
+
