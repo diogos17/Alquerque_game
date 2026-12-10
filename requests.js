@@ -1,5 +1,5 @@
-const server_url = 'http://twserver.alunos.dcc.fc.up.pt:8008';
-// const server_url = 'http://localhost:8000';
+// const server_url = 'http://twserver.alunos.dcc.fc.up.pt:8008';
+const server_url = 'http://localhost:8000';
 
 export async function message(response) {
     if (response.ok) {
@@ -60,7 +60,7 @@ export async function notify(nick, password, game, position) {
     return await message(response);
 }
 
-export async function ranking(group) {
+export async function ranking(group){
     const response = await fetch(`${server_url}/ranking`, {
         method: 'POST',
         body: JSON.stringify({ group })
