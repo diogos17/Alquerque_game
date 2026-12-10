@@ -104,9 +104,9 @@ align-items: center;
 justify-content: center;
 font-size: 30px;
 }
-/* .timer_escondido {
+.timer_escondido {
 display: none;
-} */
+}
 
 .movimentos {
 grid-column: 3;

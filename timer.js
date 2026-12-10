@@ -24,6 +24,5 @@ function atualizarTimer(){
     if (timer_vermelha) timer_vermelha.textContent = `${minutos}:${segundos}`;
 }
 
-
 atualizarTimer();
 setInterval(atualizarTimer,1000);
