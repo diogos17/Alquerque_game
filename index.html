@@ -6,6 +6,7 @@
     <title>Alquerque</title>
     <link rel="stylesheet" href="style.css" />
     <script type="module" src="script.js" ></script>
+    <script src="timer.js" defer></script>
   </head>
   <body>
     <!-- ========== CABEÇALHO: logotipo + comandos ========== -->
@@ -36,11 +37,9 @@
     </header>
 
     <main class="jogo">
-      <!-- Área: Tabuleiro -->
-      <section class="centro">
-        <!-- Área: Mensagens -->
-        <p class="painel mensagem" id="mensagens"></p>
 
+      <aside class="área-jogadores">
+        
         <!-- Jogador das Azuis -->
 
         <div class="painel jogador-painel">
@@ -50,16 +49,8 @@
               <strong id="adversarioNick">Computador</strong
               ><small>Peças Azuis · <span id="n-azul">12</span></small>
             </div>
+            <span class="timer_class timer_escondido" id="timer-azul"></span>
           </div>
-        </div>
-
-        <div class="tabuleiro-caixa">
-          <div
-            class="tabuleiro"
-            id="tabuleiro"
-            role="group"
-            aria-label="Tabuleiro de Alquerque 5x5"
-          ></div>
         </div>
 
         <!-- Jogador Vermelho (em baixo) -->
@@ -70,7 +61,22 @@
               <strong id="player1">Convidado</strong
               ><small>Peças Vermelhas · <span id="n-vermelha">12</span></small>
             </div>
+            <span class="timer_class timer_escondido" id="timer-vermelho"></span>
           </div>
+        </div>
+        
+      </aside>
+
+      <!-- Área: Tabuleiro -->
+      <section class="centro">
+        <!-- Área: Mensagens -->
+        <p class="painel mensagem" id="mensagens"></p>
+
+        <div class="tabuleiro-caixa">
+          <div
+            class="tabuleiro"
+            id="tabuleiro"
+          ></div>
         </div>
       </section>
 
