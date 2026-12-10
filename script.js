@@ -648,7 +648,6 @@ class Jogo {
       if (this.empateEnviado) return ; // nao enviar outro pedido
       try {
         await draw(this.nick, this.password, this.jogoId);
-        if (this.empateProposto) return this.fim(null, "Empate por acordo."); 
         return ;
       }
       catch (err) {
@@ -669,7 +668,6 @@ class Jogo {
           this.msg("Erro ao desconectar do jogo: " + err.message);
       }
     }
-    this.fim(this.adversario, "Desististe do jogo.");
   }
 
   async fim(vencedor, motivo) {
