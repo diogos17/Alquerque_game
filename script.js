@@ -1,5 +1,5 @@
 "use strict";
-import { register, join, notify, draw, newEventSource, leave } from "./requests.js";
+import { register, join, notify, draw, ranking,  newEventSource, leave } from "./requests.js";
 import {IA} from "./IA.js";
 import {Tabuleiro} from "./Tabuleiro.js";
 
@@ -183,6 +183,8 @@ class Jogo {
       this.defineCores(data.players[this.nick] === "Blue");
       this.advSel = null; 
       this.advMov = null;
+      this.visualTimerP1 = null;
+      this.visualTimerP2 = null;
       this.nickAdv = Object.keys(data.players).find((n) => n !== this.nick); // guardar nome do adversario
       document.getElementById("adversarioNick").textContent = this.nickAdv;
       this.rodar = data.players[this.nick] === "Red";
@@ -201,10 +203,10 @@ class Jogo {
       if (!data.position) return;
       const [r, c] = this.srv(data.position.row, data.position.column);    // servidor -> modelo
       const cor = this.vez;                                                // quem enviou: tinha a vez antes deste update
-      const nickDele = cor === this.player ? this.nick : this.nickAdv;
+      const nickCurrent = cor === this.player ? this.nick : this.nickAdv;
       if (cor === this.player) this.pendentes = Math.max(0, this.pendentes - 1);   // confirmação de uma posição minha
       this.aplicaPosicao(cor, r, c);
-      if (data.turn !== nickDele) this.fimJogada(data);                    // a vez passou: jogada completa
+      if (data.turn !== nickCurrent) this.fimJogada(data);                    // a vez passou: jogada completa
       
     }
   }
@@ -225,8 +227,9 @@ class Jogo {
   aplicaPosicao(cor, r, c) {
     const meu = cor === this.player;
     const v = this.tab.g[r][c];
-
+    
     if (!this.cur) {                                         // 1.ª posição da jogada
+      if (meu) this.iniciaJogada;
       if (v === oposta(cor)) return this.sopraPeca(cor, r, c);           // peça do outro: sopro
       if (v !== cor) return console.warn("Posição inesperada", r, c);
       this.cur = { de: [r, c], sel: [r, c], passos: [], vis: new Set([chave(r, c)]), simples: null };
@@ -367,8 +370,12 @@ class Jogo {
     this.tab = new Tabuleiro();
     this.eventSource?.close(); // caso o utilizador clique no botao de novo jogo sem ter acabado o antigo
     this.ativo = false;
+    clearInterval(this.visualTimerP1);
+    clearInterval(this.visualTimerP2);
     if ($('cfg-adversario').value == 'pc') {
       $("adversarioNick").textContent = "Computador";
+      $('timer-player1').style.display = 'none';
+      $('timer-player2').style.display = 'none';
       this.online = false;
       this.nivel = Number($("cfg-nivel").value);
       this.ia = new IA(this.nivel);
@@ -407,16 +414,22 @@ class Jogo {
     this.sel = null;
     this.seq = null;
     this.jaSoprou = false;
-    clearTimeout(this.afkTimer);
+    // clearTimeout(this.afkTimer);
+
+    if (this.online) { // timeout de 2mins a jogar online
+      // this.afkTimer = setTimeout(() => this.handleAFK(), 120000);
+      clearInterval(this.visualTimerP1);        // pára os dois
+      clearInterval(this.visualTimerP2);
+      if (this.vez === this.player) this.visualTimerP1 = this.startVisualTimer($('timer-player1'));
+      else this.visualTimerP2 = this.startVisualTimer($('timer-player2'));
+    }
+
     if (this.tab.semJogadas(this.vez) && !this.online) {
       return this.fim(oposta(this.vez), `${NOME[this.vez]} sem jogadas válidas.`);
     }
     
     this.capsInicio = this.tab.pecasComCaptura(this.vez);
     if (this.vez === this.player) {
-      if (this.online) { // timeout de 2mins a jogar online
-        this.afkTimer = setTimeout(() => this.handleAFK(), 120000);
-      }
       if (this.semCaptura >= this.proximaProposta && !this.online) {
         this.empateProposto = true;
         this.proximaProposta += 20;
@@ -436,12 +449,31 @@ class Jogo {
     this.atualiza();
   }
 
+  startVisualTimer(t) {
+    t.style.display = 'inline-flex';
+    var sec = 120;
+    var timer = setInterval(function(){
+        t.textContent= Math.floor(sec / 60) + ':' + (sec % 60 < 10 ? '0':'') + sec % 60;
+        sec--;
+        if (sec <= 10) {
+          t.style.color = 'red';
+        }
+        else t.style.color = 'white';
+        if (sec < 0) {
+            clearInterval(timer);
+            if (t.id === 'timer-player1')
+              handleAFK();
+        }
+      }, 1000);
+    return timer;
+  }
+
   async handleAFK() {
     try {
       const resposta = await leave(this.nick, this.password, this.jogoId);
-      this.fim(oposta(this.vez), "Desconectado por inatividade.");
-      } catch (err) {
-        this.msg("Erro ao desconectar do jogo: " + err.message);
+      // this.fim(oposta(this.vez), "Desconectado por inatividade.");
+    } catch (err) {
+      this.msg("Erro ao desconectar do jogo: " + err.message);
     }
   }
 
@@ -462,7 +494,7 @@ class Jogo {
     }
     this.sopravel = pos;
     // if (cor === this.player) this.empateProposto = false;
-    clearTimeout(this.afkTimer);
+    // clearTimeout(this.afkTimer);
     this.vez = oposta(cor);
     this.iniciaJogada();
   }
@@ -637,12 +669,22 @@ class Jogo {
     this.fim(this.adversario, "Desististe do jogo.");
   }
 
-  fim(vencedor, motivo) {
+  async fim(vencedor, motivo) {
     if (!this.ativo) return;
-    if (this.online)
+    if (this.online) {
+      clearInterval(this.visualTimerP1);
+      clearInterval(this.visualTimerP2);
       this.eventSource.close();
+      try {
+        const response = await ranking(31);
+        console.log(response);
+      } catch(err) {
+        this.msg("Erro a mandar pedido de ranking :" + err.message)
+        throw(err);
+      }
+    }
     clearTimeout(this.timer);
-    clearTimeout(this.afkTimer);
+    // clearTimeout(this.afkTimer);
     this.ativo = false;
     this.seq = null;
     this.sel = null;

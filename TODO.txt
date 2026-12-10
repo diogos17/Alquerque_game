@@ -1,1 +1,2 @@
-rankings, adicionar timer visual para a jogada  
+rankings, backend dos timers, webstorage, canvas
+server: quase tudo 

@@ -3,22 +3,23 @@ const url = require("url");
 const fsp = require("fs").promises;
 const crypto = require("crypto");
 const { Tabuleiro } = require("./board");
-const { notify } = require("./requests");
 
 // Tipos de headers
 const headers = {
   normal: {
     "Content-Type": "application/json",
+    'Cache-Control': 'no-cache',
+    'Access-Control-Allow-Origin': '*'
   },
   sse: {
-    "Content-Type": "text/event-stream",
-    Connection: "keep-alive",
-  },
+    'Content-Type': 'text/event-stream',
+    'Cache-Control': 'no-cache',
+    'Access-Control-Allow-Origin': '*',
+    'Connection': 'keep-alive'
+  }
 };
 
 const server = http.createServer(function (request, response) {
-  response.setHeader("Access-Control-Allow-Origin", "*");
-  response.setHeader("Cache-control", "no-cache");
 
   const parsedUrl = url.parse(request.url, true);
   const pathname = parsedUrl.pathname;
@@ -29,23 +30,15 @@ const server = http.createServer(function (request, response) {
     body += chunk;
   });
   request.on("end", () => {
-    // Ver que tipo de pedido é
-    switch (pathname) {
-      case "/register":
-        register(request, response, body);
-        break;
-      case "/join":
-        join(request, response, body);
-        break;
-      case "/update":
-        update(request, response, query);
-        break;
-      case "/notify":
-        notify(request, response, body);
-        break;
+    switch(request.method) {
+      case 'GET':
+          answer = update(request, response, query);
+          break;
+      case 'POST':
+          answer = doPost(pathname, request, response, body);
+          break;
       default:
-        response.writeHead(404);
-        response.end();
+          respond(response, 400);
     }
   });
 });
@@ -53,6 +46,31 @@ server.listen(8000);
 
 const games = new Map();
 const matchmaking = new Map();
+
+function doPost(pathname, request, response, body) {
+  switch (pathname) {
+      case "/register":
+        register(request, response, body);
+        break;
+      case "/join":
+        join(request, response, body);
+        break;
+      case "/notify":
+        notify(request, response, body);
+        break;
+      // case "/ranking":
+      //   ranking(request, response, body);
+      //   break;
+      // case "/draw":
+      //   draw(request, response, body);
+      //   break;
+      // case "/leave":
+      //   leave(request, response, body);
+      //   break;
+      default:
+        respond(response, 404);
+    }
+}
 
 function respond(response, status, message = {}) {
   response.writeHead(status, headers.normal);
@@ -64,10 +82,6 @@ function sendEvent(response, data) {
 }
 
 async function join(request, response, body) {
-  if (request.method !== "POST") {
-    respond(response, 405, { error: "Method not allowed" });
-    return;
-  }
 
   let credentials;
   try {
@@ -132,11 +146,8 @@ async function join(request, response, body) {
   respond(response, 200, { game: gameId });
 }
 
+
 function update(request, response, query) {
-  if (request.method !== "GET") {
-    respond(response, 405, { error: "Method not allowed" });
-    return;
-  }
 
   const { game: gameId, nick } = query;
   const game = games.get(gameId);
@@ -162,12 +173,9 @@ function update(request, response, query) {
   }
 }
 
+
 // Register client
 async function register(request, response, body) {
-  if (request.method !== "POST") {
-    respond(response, 405, { error: "Method not allowed" });
-    return;
-  }
 
   let credentials;
   try {
@@ -209,11 +217,8 @@ async function register(request, response, body) {
   }
 }
 
+
 function notify(request, response, body) {
-  if (request.method !== "POST") {
-    respond(response, 405, { error: "Method not allowed" });
-    return;
-  }
 
   let data = {};
   try {
