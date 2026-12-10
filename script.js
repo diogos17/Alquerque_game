@@ -197,7 +197,7 @@ class Jogo {
       // this.empateEnviado = false;
       // this.empateProposto = false; // comentei isto porque o servidor guarda estado mesmo apos a jogada
       if ("winner" in data) {
-        const winner = data.winner === this.nick ? this.player : this.adversario;
+        const winner = data.winner === null ? null : (data.winner === this.nick ? this.player : this.adversario);
         return this.fim(winner, "");
       }
       if (!data.position) return;
@@ -420,6 +420,8 @@ class Jogo {
       // this.afkTimer = setTimeout(() => this.handleAFK(), 120000);
       clearInterval(this.visualTimerP1);        // pára os dois
       clearInterval(this.visualTimerP2);
+      $('timer-player1').style.display = 'none';
+      $('timer-player2').style.display = 'none';
       if (this.vez === this.player) this.visualTimerP1 = this.startVisualTimer($('timer-player1'));
       else this.visualTimerP2 = this.startVisualTimer($('timer-player2'));
     }
@@ -452,17 +454,18 @@ class Jogo {
   startVisualTimer(t) {
     t.style.display = 'inline-flex';
     var sec = 120;
-    var timer = setInterval(function(){
+    var timer = setInterval(() => {
         t.textContent= Math.floor(sec / 60) + ':' + (sec % 60 < 10 ? '0':'') + sec % 60;
         sec--;
-        if (sec <= 10) {
+        if (sec < 20) {
           t.style.color = 'red';
         }
         else t.style.color = 'white';
         if (sec < 0) {
             clearInterval(timer);
             if (t.id === 'timer-player1')
-              handleAFK();
+              this.handleAFK();
+            t.style.textContent = '2:00'; // para quando troca o turno nao aparecer o timer antigo num split second
         }
       }, 1000);
     return timer;
