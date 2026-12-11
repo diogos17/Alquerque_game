@@ -229,7 +229,7 @@ class Jogo {
     const v = this.tab.g[r][c];
     
     if (!this.cur) {                                         // 1.ª posição da jogada
-      if (meu) this.iniciaJogada;
+      // if (meu) this.iniciaJogada;
       if (v === oposta(cor)) return this.sopraPeca(cor, r, c);           // peça do outro: sopro
       if (v !== cor) return console.warn("Posição inesperada", r, c);
       this.cur = { de: [r, c], sel: [r, c], passos: [], vis: new Set([chave(r, c)]), simples: null };
@@ -541,11 +541,11 @@ class Jogo {
   }
 
   // Envia posições ao servidor, uma a uma e por ordem. Devolve false se alguma falhar.
-  async envia(...posicoes) {                         // pode receber 1 ou 2 posições, enviadas por ordem
+  async envia(...posicoes) {                         // envia 1 ou 2 posições por ordem
     this.aEnviar = true;
     try {
       for (const p of posicoes) {
-        const [r, c] = this.srv(p[0], p[1]);         // modelo -> servidor
+        const [r, c] = this.srv(p[0], p[1]);         // local -> servidor
         this.pendentes++;                            // vou receber o update desta posição
         try {
           await notify(this.nick, this.password, this.jogoId, { row: r, column: c });
@@ -697,7 +697,7 @@ class Jogo {
     this.atualiza();
   }
 
-  /* ---------- classificações (localStorage; só jogos contra o computador) ---------- */
+  // classificações (localStorage; só jogos contra o computador) 
   static lerClassif() {
     try { return JSON.parse(localStorage.getItem(CHAVE_CLASSIF)) || {}; } catch (e) { return {}; }
   }

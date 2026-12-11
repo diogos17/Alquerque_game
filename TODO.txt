@@ -1,2 +1,2 @@
-rankings, backend dos timers, webstorage, canvas
+rankings, webstorage, canvas
 server: quase tudo 

@@ -2,7 +2,8 @@ const http = require("http");
 const url = require("url");
 const fsp = require("fs").promises;
 const crypto = require("crypto");
-const { Tabuleiro } = require("./board");
+const { iniciaJogo, estado, processa, corOposta } = require("./logica");
+
 
 // Tipos de headers
 const headers = {
@@ -61,12 +62,12 @@ function doPost(pathname, request, response, body) {
       // case "/ranking":
       //   ranking(request, response, body);
       //   break;
-      // case "/draw":
-      //   draw(request, response, body);
-      //   break;
-      // case "/leave":
-      //   leave(request, response, body);
-      //   break;
+      case "/draw":
+        draw(request, response, body);
+        break;
+      case "/leave":
+        leave(request, response, body);
+        break;
       default:
         respond(response, 404);
     }
@@ -100,35 +101,21 @@ async function join(request, response, body) {
   let gameId;
   if (matchmaking.has(group)) {
     gameId = matchmaking.get(group);
-    const game = games.get(gameId);
+    let game = games.get(gameId);
+    if (!game)
+      return respond(response, 404, "Invalid gameId");
 
-    if (game.players.includes(nick)) {
-      respond(response, 409, { error: "Already waiting in this group" });
-      return;
-    }
+    // if (game.players.includes(nick)) {
+    //   respond(response, 400, { error: "Already waiting in this group" });
+    //   return;
+    // }
 
     game.players.push(nick);
-    game.matched = true;
-    game.tabuleiro = new Tabuleiro();
-    game.matchData = {
-      players: {
-        [game.players[0]]: "Blue",
-        [game.players[1]]: "Red",
-      },
-      initial: game.players[0],
-      turn: game.players[0],
-      // pieces: [
-      //   ["Blue", "Blue", "Red", "Red", "Blue"],
-      //   ["Blue", "Blue", "Red", "Red", "Blue"],
-      //   ["Blue", "Blue", "Red", "Red", "Blue"],
-      //   ["Blue", "Blue", "Red", "Red", "Blue"],
-      //   ["Blue", "Blue", "Red", "Red", "Blue"],
-      // ],
-    };
+    iniciaJogo(game);
     matchmaking.delete(group);
 
-    for (const stream of game.clientStreams.values()) {
-      sendEvent(stream, game.matchData);
+    for (const stream of game.clientStreams.values()) { // primeiro update do jogo
+      sendEvent(stream, game.data);
     }
   } else {
     gameId = crypto.createHash("md5").update(`${group}:${nick}`).digest("hex");
@@ -169,7 +156,7 @@ function update(request, response, query) {
   });
 
   if (game.matched) {
-    sendEvent(response, game.matchData);
+    sendEvent(response, game.data);
   }
 }
 
@@ -218,16 +205,105 @@ async function register(request, response, body) {
 }
 
 
-function notify(request, response, body) {
+async function notify(request, response, body) {
 
   let data = {};
   try {
     data = JSON.parse(body);
   } catch {
-    respond(response, 400, { error: "Invalid JSON" });
+    return respond(response, 400, { error: "Invalid JSON" });
   }
 
+  // const gameId = data.game;
+  const {nick, password, game : gameId, position} = data;
+  if (!(await checkInfo(nick, password)))
+    return respond(response, 401, { error: "Invalid credentials" });
+
+  let game = games.get(gameId);
+  if (!game ) // verificar se isto esta bem depois
+    return respond(response, 404, { error: "Invalid gameId" });
+  if (!game.players.includes(nick))
+    return respond(response, 401, { error: "Player not in game" });
+
+  const aux = processa(game, nick, position);
+  if (aux.erro) // verificar isto
+    return respond (response, 400, {error: aux.erro});
+    
+  game.data = estado(game, position, position); // data que vai no update
+  for (const ev of aux.eventos) {
+    for (const stream of game.clientStreams.values()) {
+      sendEvent(stream, ev); // testar isto!
+    }
+  }
+    
+  respond(response, 200);
+
   
+}
+
+async function draw(request, response, body) {
+  let data = {};
+  try {
+    data = JSON.parse(body);
+  } catch {
+    respond(response, 400, {error: "Invalid JSON"});
+  }
+
+  const {nick, password, game : gameId} = data;
+  if (!(await checkInfo(nick, password)))
+    return respond(response, 401, { error: "Invalid credentials" });
+
+  let game = games.get(gameId);
+  if (!game ) // verificar se isto esta bem depois
+    respond(response, 401, { error: "Invalid gameId" });
+  if (!game.players.includes(nick))
+    return respond(response, 401, { error: "Invalid credentials" });
+
+  if (!game.acceptedDraw) {
+    game.acceptedDraw = [nick];
+  } else if (!game.acceptedDraw.includes(nick)) {
+    game.acceptedDraw.push(nick);
+  }
+  
+
+  game.sendDraw = true; // flag para enviar o acceptedDraw so neste update
+  game.data = estado(game);
+  game.sendDraw = false;
+
+  for (const stream of game.clientStreams.values()) { // mandar update
+    sendEvent(stream, game.data);
+  }
+  respond(response, 200);
+
+}
+
+async function leave(request, response, body) {
+  let data = {};
+  try {
+    data = JSON.parse(body);
+  } catch {
+    respond(response, 400, {error: "Invalid JSON"});
+  }
+
+  const {nick, password, game : gameId} = data; // verficar se estao direitos e mandar erro
+  if (!(await checkInfo(nick, password)))
+    return respond(response, 401, { error: "Invalid credentials" });
+
+  let game = games.get(gameId);
+  if (!game ) // verificar se isto esta bem depois
+    respond(response, 401, { error: "Invalid gameId" });
+  if (!game.players.includes(nick))
+    return respond(response, 401, { error: "Invalid credentials" });
+
+  
+  game.over = true;
+  game.winner = nick === game.players[0] ? game.players[1] : game.players[0];
+  game.data = estado(game);
+  for (const stream of game.clientStreams.values()) { // mandar update
+    sendEvent(stream, game.data);
+  }
+  respond(response, 200);
+
 }
 
 // Verificar se as credenciais estão corretas
