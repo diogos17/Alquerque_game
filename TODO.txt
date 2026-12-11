@@ -1,2 +1,1 @@
-rankings, webstorage, canvas
-server: ranking
+rankings, webstorage, procurar bugs

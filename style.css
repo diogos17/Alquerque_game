@@ -198,7 +198,11 @@ width: 100%;
   position: absolute; width: 14.2%; aspect-ratio: 1; border: 3px solid #0f0e0d; border-radius: 50%;
   transform: translate(-50%, -50%); cursor: pointer; transition: transform .15s;
 }
-.peca:hover { transform: translate(-50%, -50%) scale(1.06); } /* passar o rato por cima */
+/*canvas*/
+.escondida { visibility: hidden; } /* para a animação das peças*/
+.tabuleiro-area { position: relative; width: 100%; max-width: 640px; margin: 0 auto; }
+#canvas-pecas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }.peca:hover { transform: translate(-50%, -50%) scale(1.06); } /* passar o rato por cima */
+
 .peca.azul { background: #0F4C81; }
 .peca.vermelha { background: #b11509; }
 .peca.sel { border-color: #fff; border-width: 6px; }

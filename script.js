@@ -2,6 +2,7 @@
 import { register, join, notify, draw, ranking,  newEventSource, leave } from "./requests.js";
 import {IA} from "./IA.js";
 import {Tabuleiro} from "./Tabuleiro.js";
+import {animar_peca} from "./animações.js";
 
 
 const N = 5;
@@ -118,6 +119,14 @@ class Jogo {
       location.hash = ""; // fecha a sobreposição para se ver a mensagem
     }
 
+    const adversario = $("cfg-adversario");
+    const atualizaConfig = () => { // desativa as opçoes de baixo caso selecione outro jogador
+      const online = adversario.value !== "pc";     
+      $("cfg-primeiro").disabled = online;          
+      $("cfg-nivel").disabled = online;             
+    };
+    adversario.addEventListener("change", atualizaConfig);   // correr sempre que mexemos no selecionador de adversario
+    atualizaConfig(); 
   }
 
   /* ---------- desenho ---------- */
@@ -130,6 +139,7 @@ class Jogo {
       if (!v) continue;
       const corVisual = this.trocaCores ? oposta(v) : v;
       let cls = "peca " + (corVisual === AZUL ? "azul" : "vermelha");
+      if (this.escondida && igual(this.escondida, [r, c])) cls += " escondida"; // fica escondida para rodar a animação
       if (this.sel && igual(this.sel, [r, c])) cls += " sel";
       else if (mostraSopro && this.sopravel.some((p) => igual(p, [r, c]))) cls += " sopravel";
       this.gPecas.append(noPonto(cls, r, c));
@@ -243,6 +253,7 @@ class Jogo {
     if (Math.max(Math.abs(r - sr), Math.abs(c - sc)) === 1) {            // distância 1: movimento simples
       this.cur.simples = { de: [sr, sc], para: [r, c] };
       this.tab.aplica(this.cur.simples);
+      this.anima(this.cur.simples, cor);
     } else {                                                 // distância 2: salto
       const passo = { meio: [(sr + r) / 2, (sc + c) / 2], para: [r, c] };
       this.tab.aplica({ de: [sr, sc], passos: [passo] });
@@ -257,6 +268,14 @@ class Jogo {
       }
     }
     this.atualiza();                                         // sítio para ligar a animação
+  }
+
+  anima(mov, cor) {
+    this.escondida = mov.para;                          // a peça verdadeira fica invisível...
+    animar_peca(mov, this.trocaCores ? oposta(cor) : cor, () => {
+      this.escondida = null;                            // ...até a do canvas chegar
+      this.atualiza();                                  // e aparece no sítio certo
+    });
   }
 
   fimJogada(data) {
@@ -675,7 +694,6 @@ class Jogo {
     if (this.online) {
       clearInterval(this.visualTimerP1);
       clearInterval(this.visualTimerP2);
-      this.eventSource.close();
       try {
         const response = await ranking(31);
         console.log(response);
@@ -683,6 +701,7 @@ class Jogo {
         this.msg("Erro a mandar pedido de ranking :" + err.message)
         throw(err);
       }
+      this.eventSource.close();
     }
     clearTimeout(this.timer);
     // clearTimeout(this.afkTimer);

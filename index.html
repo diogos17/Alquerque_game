@@ -95,11 +95,11 @@
         <p class="painel mensagem" id="mensagens"></p>
 
         <div class="tabuleiro-caixa">
-          <div
-            class="tabuleiro"
-            id="tabuleiro"
-          ></div>
+        <div class="tabuleiro-area">
+          <div class="tabuleiro" id="tabuleiro"></div>
+          <canvas id="canvas-pecas"></canvas>
         </div>
+      </div>
       </section>
 
       <!-- Área: Movimentos -->
@@ -170,8 +170,8 @@
         <label
           >Adversário
           <select id="cfg-adversario">
-            <option value="pc">Computador</option>
             <option value="human">Outro jogador</option>
+            <option value="pc">Computador</option>
           </select>
         </label>
         <label

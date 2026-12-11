@@ -1,65 +1,66 @@
-    const canvas = document.getElementById("canvas-pecas");
-    const ctx = canvas.getContext("2d");
-    const tabuleiro = document.getElementById("tabuleiro");
-    const peca = tabuleiro.querySelector(".peca.sel");
+const canvas = document.getElementById("canvas-pecas");
+const ctx = canvas.getContext("2d");
+const tabuleiro = document.getElementById("tabuleiro");
+const peca = tabuleiro.querySelector(".peca.sel");
 
-    const posicao = { de: [sr, sc], para: [r, c] };
-    const linha_inicial = posicao.de[0];
-    const coluna_inicial = posicao.de[1];
-    const linha_final = posicao.para[0];
-    const coluna_final = posicao.para[1];
 
-    const tamanho_tabuleiro = tabuleiro.width;
+const VAZIO = 0, AZUL = 1, VERMELHA = 2;
 
-    // converter para pixeis(x,y)
-    const x_inicial = (coluna_inicial + 0.5) * tamanho_tabuleiro / 5;
-    const y_inicial = (linha_inicial + 0.5) * tamanho_tabuleiro / 5;
 
-    const x_final = (coluna_final + 0.5) * tamanho_tabuleiro / 5;
-    const y_final = (linha_final + 0.5) * tamanho_tabuleiro / 5;
+function ajustar_canvas() {                          // o desenho tem o tamanho com que o canvas aparece
+  canvas.width = canvas.clientWidth;
+  canvas.height = canvas.clientHeight;
+}
+ajustar_canvas();
+window.addEventListener("resize", ajustar_canvas);
 
-    let x_atual = x_inicial;
-    let y_atual = y_inicial;
+function para_pixeis(linha, coluna) {                // a mesma conta do pct() do script.js
+  return {
+    x: ((40 + 100 * coluna) / 480) * canvas.width,
+    y: ((40 + 100 * linha) / 480) * canvas.height,
+  };
+}
 
-    const diametro_peca = 0.142;
+const diametro_peca = 0.142;
 
-    function desenhar_peca(){
-        ctx.beginPath();
-        ctx.arc(x_inicial,y_inicial, tamanho_tabuleiro * diametro_peca / 2, 0, Math.PI * 2);
-        if(é azul){
-            ctx.fillStyle = "#0F4C81";
-        }
-        else {
-            ctx.fillStyle = "#b11509";
-        }
-        ctx.fill();
+function desenhar_peca(x_inicial, y_inicial, cor){
+    ctx.beginPath();
+    ctx.arc(x_inicial,y_inicial, canvas.width * diametro_peca / 2, 0, Math.PI * 2);
+    if(cor === AZUL){
+        ctx.fillStyle = "#0F4C81";
     }
-
-    function animar_peca() {
-        const x_alvo = x_final - x_atual;
-        const y_alvo = y_final - y_atual;
-        const distancia = Math.hypot(x_alvo,y_alvo);
-        const velocidade = 5; // desenha a cada 5px
-
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-        ctx.save();
-        ctx.translate(x_atual - x_inicial, y_atual - y_inicial);
-        desenhar_peca();
-        ctx.restore();
-
-        // se ja tiver perto o suficiente termina a animacao
-        if (distancia <= velocidade) { 
-            x_atual = x_final;
-            y_atual = y_final;
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
-            return;
-        }
-
-        x_atual += (x_alvo / distancia) * velocidade;
-        y_atual += (y_alvo / distancia) * velocidade;
-
-        requestAnimationFrame(animar_peca);
+    else {
+        ctx.fillStyle = "#b11509";
     }
+    ctx.fill();
+    ctx.lineWidth = 3;                                 // contorno, como a peça em CSS
+    ctx.strokeStyle = "#0f0e0d";
+    ctx.stroke();
+}
 
-    animar_peca();
+
+function animar_peca(mov, cor, esconderPeca) {
+  const inicio = para_pixeis(mov.de[0], mov.de[1]);
+  const fim = para_pixeis(mov.para[0], mov.para[1]);
+  const distancia = Math.hypot(fim.x - inicio.x, fim.y - inicio.y);
+  const velocidade = 10;                              // pixéis por imagem
+  let percorrido = 0;                                // fica fora da função que se repete
+
+  function imagem() {
+    percorrido += velocidade;
+    const t = Math.min(percorrido / distancia, 1);   // 0 = partida, 1 = chegada
+    const x = inicio.x + (fim.x - inicio.x) * t;
+    const y = inicio.y + (fim.y - inicio.y) * t;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    desenhar_peca(x, y, cor);
+    if (t < 1) {
+      requestAnimationFrame(imagem);
+    } else {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      esconderPeca();                                  // avisa o Jogo: já pode mostrar a peça verdadeira
+    }
+  }
+  imagem();
+}
+
+export { animar_peca };
