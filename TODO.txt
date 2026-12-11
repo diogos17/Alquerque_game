@@ -1,2 +1,2 @@
 rankings, webstorage, canvas
-server: quase tudo 
+server: ranking
