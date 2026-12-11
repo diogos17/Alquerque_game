@@ -46,6 +46,8 @@ function iniciaJogo(game) {
   game.initial = primeiro;
   game.turn = primeiro;
 
+  game.rankingsRecorded = false;     // Prevenir vários /draws ou /leaves atualizarem as rankings mais do que uma vez
+
   game.cur = null;                   // jogada em curso (peça escolhida, saltos já feitos...)
   game.sopravel = [];                // peças de quem jogou antes que podem ser sopradas
   game.jaSoprou = false;
@@ -112,7 +114,14 @@ function processa(game, nick, pos) {
       game.jaSoprou = true;
       game.sopravel = [];
       game.capsInicio = tab.pecasComCaptura(cor);        // sem aquela peça as capturas podem ser outras
-      return { eventos: [estado(game, pos, [])] };
+      // return { eventos: [estado(game, pos, [])] };
+      const eventos = [estado(game, pos, [])];
+      if (tab.pecas(corOposta(cor)).length === 0) {
+        game.over = true;
+        game.winner = nick;
+        eventos.push({ winner: nick });
+      }
+      return { eventos };
     }
     if (v === cor) {                                     // peça minha: é a que vai mover
       game.cur = { de: [r, c], sel: [r, c], passos: [], vis: new Set([chave(r, c)]), simples: null };

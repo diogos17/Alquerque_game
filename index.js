@@ -59,9 +59,9 @@ function doPost(pathname, request, response, body) {
       case "/notify":
         notify(request, response, body);
         break;
-      // case "/ranking":
-      //   ranking(request, response, body);
-      //   break;
+      case "/ranking":
+        ranking(request, response, body);
+        break;
       case "/draw":
         draw(request, response, body);
         break;
@@ -235,6 +235,10 @@ async function notify(request, response, body) {
       sendEvent(stream, ev); // testar isto!
     }
   }
+
+  const winnerEvent = aux.eventos.find((event) => "winner" in event);
+  if(winnerEvent)
+    await recordRankingsOnce(game, winnerEvent.winner);
     
   respond(response, 200);
 
@@ -265,10 +269,13 @@ async function draw(request, response, body) {
     game.acceptedDraw.push(nick);
   }
   
-
   game.sendDraw = true; // flag para enviar o acceptedDraw so neste update
   game.data = estado(game);
   game.sendDraw = false;
+
+  if(game.acceptedDraw.length === 2) {
+    await recordRankingsOnce(game, null);
+  }
 
   for (const stream of game.clientStreams.values()) { // mandar update
     sendEvent(stream, game.data);
@@ -299,11 +306,68 @@ async function leave(request, response, body) {
   game.over = true;
   game.winner = nick === game.players[0] ? game.players[1] : game.players[0];
   game.data = estado(game);
+
+  await recordRankingsOnce(game, game.winner);
+
   for (const stream of game.clientStreams.values()) { // mandar update
     sendEvent(stream, game.data);
   }
   respond(response, 200);
 
+}
+
+async function ranking(request, response, body) {
+  let data = {};
+  try{
+    data = JSON.parse(body);
+  } catch{respond(response, 400, {error:"Undefined group"})};
+
+  const group = data.group;
+  respond(response, 200, readRankings(response, group));
+}
+
+async function recordRankingsOnce(game, winner) {
+  if (game.rankingsRecorded) return;
+    game.rankingsRecorded = true;
+
+  for (const nick of game.players) {
+    await modifyRankings(nick === winner, game.group, nick);
+  }
+}
+
+async function modifyRankings(win, group, nick) {
+  let rankings={};
+  try{
+    const data= await fsp.readFile("rankings.json","utf-8");
+    rankings= JSON.parse(data);
+  } catch {}
+  if(!rankings[group])
+    rankings[group] = {"ranking":[]};
+
+  let player = rankings[group].ranking.find((user) => user.nick === nick);
+  if(!player) {
+    player = {nick, "victories":0,"games":0}
+    rankings[group].ranking.push(player);
+  }
+
+  if (win)
+    player.victories++;
+  player.games++;
+
+  await fsp.writeFile("rankings.json", JSON.stringify(rankings, null, 2))
+}
+
+async function readRankings(response, group) {
+  let rankings={};
+  try{
+    const data= await fsp.readFile("rankings.json","utf-8");
+    rankings= JSON.parse(data);
+  } catch {}
+
+  if(!rankings[group])
+      rankings[group] = {"ranking":[]};
+
+  return rankings[group];
 }
 
 // Verificar se as credenciais estão corretas
