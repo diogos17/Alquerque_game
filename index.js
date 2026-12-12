@@ -267,15 +267,15 @@ async function notify(request, response, body) {
     return respond (response, 400, {error: aux.erro});
     
   game.data = estado(game, position, position); // data que vai no update
+  const winnerEvent = aux.eventos.find((event) => "winner" in event);
+  if (winnerEvent)
+    await recordRankingsOnce(game, winnerEvent.winner);
+
   for (const ev of aux.eventos) {
     for (const stream of game.clientStreams.values()) {
       sendEvent(stream, ev); // testar isto!
     }
   }
-
-  const winnerEvent = aux.eventos.find((event) => "winner" in event);
-  if(winnerEvent)
-    await recordRankingsOnce(game, winnerEvent.winner);
     
   respond(response, 200);
 
@@ -354,13 +354,18 @@ async function leave(request, response, body) {
 }
 
 async function ranking(request, response, body) {
-  let data = {};
-  try{
+  let data;
+  try {
     data = JSON.parse(body);
-  } catch{respond(response, 400, {error:"Undefined group"})};
+  } catch {
+    return respond(response, 400, { error: "Invalid JSON" });
+  }
 
-  const group = data.group;
-  respond(response, 200, readRankings(response, group));
+  if (data.group === undefined || data.group === null)
+    return respond(response, 400, { error: "Undefined group" });
+
+  const result = await readRankings(data.group);
+  respond(response, 200, result);
 }
 
 async function recordRankingsOnce(game, winner) {
@@ -394,7 +399,7 @@ async function modifyRankings(win, group, nick) {
   await fsp.writeFile("rankings.json", JSON.stringify(rankings, null, 2))
 }
 
-async function readRankings(response, group) {
+async function readRankings(group) {
   let rankings={};
   try{
     const data= await fsp.readFile("rankings.json","utf-8");
