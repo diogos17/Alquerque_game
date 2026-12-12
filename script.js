@@ -2,7 +2,7 @@
 import { register, join, notify, draw, ranking,  newEventSource, leave } from "./requests.js";
 import {IA} from "./IA.js";
 import {Tabuleiro} from "./Tabuleiro.js";
-import {animar_peca} from "./animações.js";
+import {animar_peca} from "./animacoes.js";
 
 
 const N = 5;

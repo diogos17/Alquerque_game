@@ -1,5 +1,6 @@
 const http = require("http");
 const url = require("url");
+const path = require("path");
 const fsp = require("fs").promises;
 const crypto = require("crypto");
 const { iniciaJogo, estado, processa, corOposta } = require("./logica");
@@ -20,6 +21,17 @@ const headers = {
   }
 };
 
+const staticFiles = {
+  "/": ["index.html", "text/html; charset=utf-8"],
+  "/index.html": ["index.html", "text/html; charset=utf-8"],
+  "/style.css": ["style.css", "text/css; charset=utf-8"],
+  "/script.js": ["script.js", "text/javascript; charset=utf-8"],
+  "/requests.js": ["requests.js", "text/javascript; charset=utf-8"],
+  "/IA.js": ["IA.js", "text/javascript; charset=utf-8"],
+  "/Tabuleiro.js": ["Tabuleiro.js", "text/javascript; charset=utf-8"],
+  "/animacoes.js": ["animacoes.js", "text/javascript; charset=utf-8"]
+};
+
 const server = http.createServer(function (request, response) {
 
   const parsedUrl = url.parse(request.url, true);
@@ -33,7 +45,10 @@ const server = http.createServer(function (request, response) {
   request.on("end", () => {
     switch(request.method) {
       case 'GET':
-          answer = update(request, response, query);
+          if (pathname === "/update")
+            update(request, response, query);
+          else
+            serveStaticFiles(pathname, response);
           break;
       case 'POST':
           answer = doPost(pathname, request, response, body);
@@ -76,6 +91,28 @@ function doPost(pathname, request, response, body) {
 function respond(response, status, message = {}) {
   response.writeHead(status, headers.normal);
   response.end(JSON.stringify(message));
+}
+
+async function serveStaticFiles(pathname, response) {
+  const file = staticFiles[pathname];
+  if (!file) {
+    response.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
+    response.end("Not found");
+    return;
+  }
+
+  try {
+    const content = await fsp.readFile(path.join(__dirname, file[0]));
+    response.writeHead(200, {
+      "Content-Type": file[1],
+      "Cache-Control": "no-cache"
+    });
+    response.end(content);
+  } catch (error) {
+    console.error("Static file request failed:", error);
+    response.writeHead(500, { "Content-Type": "text/plain; charset=utf-8" });
+    response.end("Unable to serve file");
+  }
 }
 
 function sendEvent(response, data) {
