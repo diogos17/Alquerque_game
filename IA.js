@@ -1,6 +1,7 @@
 "use strict";
 
 const N = 5;
+const VAZIO = 0, AZUL = 1, VERMELHA = 2;
 
 const oposta = (cor) => (cor === AZUL ? VERMELHA : AZUL);
 const alea = (l) => l[Math.floor(Math.random() * l.length)];
