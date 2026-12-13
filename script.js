@@ -68,6 +68,7 @@ class Jogo {
     this.renderClassificacoes();
     this.atualiza();
     this.msg("Carrega em «Novo jogo» para começar.");
+    this.pedirRanking();
   }
 
   constroiTabuleiro() {
@@ -99,6 +100,18 @@ class Jogo {
     $("btn-novo").addEventListener("click", () => this.novo());
     $("btn-empate").addEventListener("click", () => this.empate());
     $("btn-desistir").addEventListener("click", () => this.desistir());
+    $('btn-pessoal').addEventListener("click", () => {
+      $('tabela-pessoal').hidden = false;
+      $('tabela-global').hidden = true;
+      $('btn-pessoal').style.backgroundColor = '#b58863';
+      $('btn-global').style.backgroundColor = '#3d3a37';
+    })
+    $('btn-global').addEventListener("click", () => {
+      $('tabela-global').hidden = false;
+      $('tabela-pessoal').hidden = true;
+      $('btn-global').style.backgroundColor = '#b58863';
+      $('btn-pessoal').style.backgroundColor = '#3d3a37';
+    })
     // $("btn-sair").addEventListener("click", () => this.sair());
     document.addEventListener("keydown", (e) => { if (e.key === "Escape") location.hash = ""; });
 
@@ -695,13 +708,7 @@ class Jogo {
     if (this.online) {
       clearInterval(this.visualTimerP1);
       clearInterval(this.visualTimerP2);
-      try {
-        const response = await ranking(31);
-        console.log(response);
-      } catch(err) {
-        this.msg("Erro a mandar pedido de ranking :" + err.message)
-        throw(err);
-      }
+      await this.pedirRanking();
       this.eventSource.close();
     }
     clearTimeout(this.timer);
@@ -735,12 +742,38 @@ class Jogo {
 
   renderClassificacoes() {
     const d = Jogo.lerClassif();
-    const corpo = $("tab-classificacoes");
+    const corpo = $("tab-classificacoes-pessoal");
     corpo.replaceChildren();
     for (const n in NIVEIS) {
       const e = d[n] || {v:0, d:0, e:0};
       const tr = document.createElement("tr");
       for (const x of [NIVEIS[n], e.v, e.d, e.e]) {
+        const td = document.createElement("td");
+        td.textContent = x;
+        tr.append(td);
+      }
+      corpo.append(tr);
+    }
+  }
+
+  async pedirRanking() {
+    try {
+        const response = await ranking(31);
+        // console.log(response); // debug
+        this.renderClassificacoesGlobal(response.ranking);
+      } catch(err) {
+        this.msg("Erro a mandar pedido de ranking :" + err.message)
+        throw(err);
+      }
+  }
+
+  renderClassificacoesGlobal(ranking) {
+    const corpo = $("tab-classificacoes-global");
+    corpo.replaceChildren();
+    for (const idx in ranking) {
+      const e = ranking[idx] ;
+      const tr = document.createElement("tr");
+      for (const x of [e.nick, e.games, e.victories]) {
         const td = document.createElement("td");
         td.textContent = x;
         tr.append(td);

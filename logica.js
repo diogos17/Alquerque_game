@@ -1,13 +1,10 @@
-// logica.js — regras e estado de um jogo no servidor (não mexe em HTTP)
-const { Tabuleiro } = require("./board");   // ajusta ao nome do teu ficheiro do tabuleiro
+const { Tabuleiro } = require("./board");   
 
 const N = 5;
 const VAZIO = 0, AZUL = 1, VERMELHA = 2;
 
-// No servidor a Red está em cima (no Tabuleiro é a AZUL, que desce)
-// e a Blue está em baixo (no Tabuleiro é a VERMELHA, que sobe).
 function nomeDaCor(cor) {
-  if (cor === AZUL) return "Red";
+  if (cor === AZUL) return "Red"; // no tabuleiro as vermelhas estao em baixo mas no pieces é suposto retornar vermelhas em cima
   return "Blue";
 }
 
@@ -16,16 +13,14 @@ function corOposta(cor) {
   return AZUL;
 }
 
-// número único para cada casa (o Tabuleiro usa isto para saber onde a peça já passou)
 function chave(r, c) {
-  return r * N + c;
+  return r * N + c; // identificador de uma peça
 }
 
 function mesmaPosicao(a, b) {
   return a[0] === b[0] && a[1] === b[1];
 }
 
-// diz se a posição está na lista de posições
 function estaNaLista(lista, pos) {
   for (let i = 0; i < lista.length; i++) {
     if (mesmaPosicao(lista[i], pos)) return true;
@@ -104,7 +99,7 @@ function processa(game, nick, pos) {
   const tab = game.tab;
   const v = tab.g[r][c];
 
-  // ---- primeira posição da jogada: soprar uma peça ou escolher a peça a mover ----
+  // primeira posição da jogada: soprar uma peça ou escolher a peça a mover 
   if (game.cur === null) {
     if (v === corOposta(cor)) {                          // peça do adversário: sopro
       if (game.jaSoprou || !estaNaLista(game.sopravel, [r, c])) {
