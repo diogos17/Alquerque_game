@@ -39,11 +39,11 @@ function desenhar_peca(x_inicial, y_inicial, cor){
 }
 
 
-function animar_peca(mov, cor, esconderPeca) {
+function animar_peca(mov, cor, mostrarPeca) {
   const inicio = para_pixeis(mov.de[0], mov.de[1]);
   const fim = para_pixeis(mov.para[0], mov.para[1]);
   const distancia = Math.hypot(fim.x - inicio.x, fim.y - inicio.y);
-  const velocidade = 10;                              // pixéis por imagem
+  const velocidade = 15;                              // pixéis por imagem
   let percorrido = 0;                                // fica fora da função que se repete
 
   function imagem() {
@@ -57,7 +57,7 @@ function animar_peca(mov, cor, esconderPeca) {
       requestAnimationFrame(imagem);
     } else {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      esconderPeca();                                  // avisa o Jogo: já pode mostrar a peça verdadeira
+      mostrarPeca();                                  // avisa o Jogo: já pode mostrar a peça verdadeira
     }
   }
   imagem();

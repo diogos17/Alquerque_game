@@ -242,39 +242,40 @@ class Jogo {
       // if (meu) this.iniciaJogada;
       if (v === oposta(cor)) return this.sopraPeca(cor, r, c);           // peça do outro: sopro
       if (v !== cor) return console.warn("Posição inesperada", r, c);
-      this.cur = { de: [r, c], sel: [r, c], passos: [], vis: new Set([chave(r, c)]), simples: null };
+      this.cur = { de: [r, c], sel: [r, c], passos: [], visited: new Set([chave(r, c)]), simples: null };
       if (meu) this.sel = [r, c];
       return this.atualiza();
     }
 
     const [sr, sc] = this.cur.sel;
-    if (igual(this.cur.sel, [r, c])) return;                 // repetição: fim da captura, nada a mudar
+    if (igual(this.cur.sel, [r, c])) return;                 // repetição: fim da captura
 
-    if (Math.max(Math.abs(r - sr), Math.abs(c - sc)) === 1) {            // distância 1: movimento simples
+    if (Math.max(Math.abs(r - sr), Math.abs(c - sc)) === 1) {            // distância 1 -> movimento simples
       this.cur.simples = { de: [sr, sc], para: [r, c] };
       this.tab.aplica(this.cur.simples);
       this.anima(this.cur.simples, cor);
-    } else {                                                 // distância 2: salto
+    } else {                                                 // distância 2 -> salto
       const passo = { meio: [(sr + r) / 2, (sc + c) / 2], para: [r, c] };
       this.tab.aplica({ de: [sr, sc], passos: [passo] });
+      this.anima({ de: [sr, sc], para: [r, c] }, cor);
       this.cur.passos.push(passo);
-      this.cur.vis.add(chave(r, c));
+      this.cur.visited.add(chave(r, c));
       this.cur.sel = [r, c];
       if (meu) {                                             // prepara a interface para eu continuar a captura
         this.sel = [r, c];
-        this.seq = this.cur;                                 // mesmo formato: { de, vis, passos }
-        if (!this.tab.saltos(r, c, cor, this.cur.vis).length) this.envia([r, c]);   // sem mais saltos: termino já
-        else this.msg("Captura feita. Há mais capturas possíveis: escolhe a seguinte (verde) ou clica na peça para terminar.");
+        this.seq = this.cur;                                 
+        if (!this.tab.saltos(r, c, cor, this.cur.visited).length) this.envia([r, c]);   // sem mais saltos: termino já
+        else this.msg("Captura feita. Há mais capturas possíveis: escolhe a seguinte ou clica na peça para terminar.");
       }
     }
     this.atualiza();                                         // sítio para ligar a animação
   }
 
   anima(mov, cor) {
-    this.escondida = mov.para;                          // a peça verdadeira fica invisível...
+    this.escondida = mov.para;                          // a peça verdadeira fica invisível
     animar_peca(mov, this.trocaCores ? oposta(cor) : cor, () => {
-      this.escondida = null;                            // ...até a do canvas chegar
-      this.atualiza();                                  // e aparece no sítio certo
+      this.escondida = null;                            // quando a peça do canvas chega a real ja fica visivel
+      this.atualiza();                                  // atualizar board para a peça real aparecer
     });
   }
 
@@ -295,11 +296,11 @@ class Jogo {
     const eu = players.includes(this.nick);
     const ele = players.includes(this.nickAdv);
 
-    if (eu && ele) {                                  // os dois aceitaram
+    if (eu && ele) {                              
       return this.fim(null, "Empate por acordo.");
     }
-    this.empateProposto = ele && !eu;                 // true: o adversário propôs e eu ainda não aceitei
-    this.empateEnviado = eu && !ele;                  // true: eu propus e espero resposta
+    this.empateProposto = ele && !eu;                 
+    this.empateEnviado = eu && !ele;               
     this.msg(eu ? "Pediste empate ao teu adversário."
                 : "O teu adversário sugeriu empate. Clica em «Aceitar empate» se quiseres.");
     this.atualiza();
@@ -716,17 +717,19 @@ class Jogo {
     this.atualiza();
   }
 
-  // classificações (localStorage; só jogos contra o computador) 
+  // classificações vs AI (localStorage)
   static lerClassif() {
-    try { return JSON.parse(localStorage.getItem(CHAVE_CLASSIF)) || {}; } catch (e) { return {}; }
+    try { return JSON.parse(localStorage.getItem("alquerque.classificacoes")) } 
+    catch (e) { return {}; }
   }
 
   regista(vencedor) {
     const d = Jogo.lerClassif();
-    const e = d[this.nivel] || { v: 0, d: 0, e: 0 };
-    e[vencedor === null ? "e" : vencedor === this.player ? "v" : "d"]++;
+    const e = d[this.nivel] || {v:0, d:0, e:0};
+
+    e[vencedor === null ? "e" : vencedor === this.player ? "v" : "d"]++; // aumenta 1 a empate, derrota ou vitoria
     d[this.nivel] = e;
-    try { localStorage.setItem(CHAVE_CLASSIF, JSON.stringify(d)); } catch (err) { /* sem armazenamento */ }
+    try { localStorage.setItem("alquerque.classificacoes", JSON.stringify(d)); } catch (err) { console.log("Sem armazenamento em localstorage."); }
     this.renderClassificacoes();
   }
 
@@ -735,7 +738,7 @@ class Jogo {
     const corpo = $("tab-classificacoes");
     corpo.replaceChildren();
     for (const n in NIVEIS) {
-      const e = d[n] || { v: 0, d: 0, e: 0 };
+      const e = d[n] || {v:0, d:0, e:0};
       const tr = document.createElement("tr");
       for (const x of [NIVEIS[n], e.v, e.d, e.e]) {
         const td = document.createElement("td");
