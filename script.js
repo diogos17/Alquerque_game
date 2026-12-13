@@ -20,7 +20,6 @@ const alea = (l) => l[Math.floor(Math.random() * l.length)];
 
 
 
-/* ============================ Interface ============================ */
 const pct = (i) => (40 + 100 * i) / 4.8;     // posição (em %) da linha/coluna i dentro do tabuleiro
 
 // Cria um <div> com a classe dada
@@ -92,6 +91,15 @@ class Jogo {
     t.append(this.gMarcas, this.gPecas);
   }
 
+  showClassificacao(str) {
+    const other = str === 'pessoal' ? 'global' : 'pessoal';
+    $("tabela-" + str).hidden = false;
+    $("btn-" + str).style.backgroundColor = '#b58863';
+
+    $("tabela-" + other).hidden = true;
+    $("btn-" + other).style.backgroundColor = '#3d3a37';
+  }
+
   Eventos() {
     this.caixa.addEventListener("click", (e) => {
       const el = e.target.closest("[data-r]");
@@ -100,19 +108,8 @@ class Jogo {
     $("btn-novo").addEventListener("click", () => this.novo());
     $("btn-empate").addEventListener("click", () => this.empate());
     $("btn-desistir").addEventListener("click", () => this.desistir());
-    $('btn-pessoal').addEventListener("click", () => {
-      $('tabela-pessoal').hidden = false;
-      $('tabela-global').hidden = true;
-      $('btn-pessoal').style.backgroundColor = '#b58863';
-      $('btn-global').style.backgroundColor = '#3d3a37';
-    })
-    $('btn-global').addEventListener("click", () => {
-      $('tabela-global').hidden = false;
-      $('tabela-pessoal').hidden = true;
-      $('btn-global').style.backgroundColor = '#b58863';
-      $('btn-pessoal').style.backgroundColor = '#3d3a37';
-    })
-    // $("btn-sair").addEventListener("click", () => this.sair());
+    $('btn-pessoal').addEventListener("click", () => this.showClassificacao("pessoal"));
+    $('btn-global').addEventListener("click", () => this.showClassificacao("global"));
     document.addEventListener("keydown", (e) => { if (e.key === "Escape") location.hash = ""; });
 
     const btnSubmit = $('submitButton');
@@ -701,6 +698,8 @@ class Jogo {
           this.msg("Erro ao desconectar do jogo: " + err.message);
       }
     }
+    else 
+      return this.fim(this.adversario, "Desististe do jogo.");
   }
 
   async fim(vencedor, motivo) {
