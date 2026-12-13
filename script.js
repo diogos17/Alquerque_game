@@ -725,8 +725,12 @@ class Jogo {
 
   // classificações vs AI (localStorage)
   static lerClassif() {
-    try { return JSON.parse(localStorage.getItem("alquerque.classificacoes")) } 
-    catch (e) { return {}; }
+    try { 
+      const raw = localStorage.getItem("alquerque.classificacoes");
+      if(raw === null)
+        return {};
+      return JSON.parse(raw) 
+    } catch (e) { return {}; }
   }
 
   regista(vencedor) {
