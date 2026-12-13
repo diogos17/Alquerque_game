@@ -54,7 +54,7 @@ const server = http.createServer(function (request, response) {
           answer = doPost(pathname, request, response, body);
           break;
       default:
-          respond(response, 400);
+          respond(response, 404);
     }
   });
 });
@@ -110,7 +110,7 @@ async function serveStaticFiles(pathname, response) {
     response.end(content);
   } catch (error) {
     console.error("Static file request failed:", error);
-    response.writeHead(500, { "Content-Type": "text/plain; charset=utf-8" });
+    response.writeHead(400, { "Content-Type": "text/plain; charset=utf-8" });
     response.end("Unable to serve file");
   }
 }
@@ -140,12 +140,7 @@ async function join(request, response, body) {
     gameId = matchmaking.get(group);
     let game = games.get(gameId);
     if (!game)
-      return respond(response, 404, "Invalid gameId");
-
-    // if (game.players.includes(nick)) {
-    //   respond(response, 400, { error: "Already waiting in this group" });
-    //   return;
-    // }
+      return respond(response, 400, "Invalid gameId");
 
     game.players.push(nick);
     iniciaJogo(game);
@@ -176,7 +171,7 @@ function update(request, response, query) {
   const { game: gameId, nick } = query;
   const game = games.get(gameId);
   if (!game || !nick || !game.players.includes(nick)) {
-    respond(response, 404, { error: "Game or player not found" });
+    respond(response, 400, { error: "Game or player not found" });
     return;
   }
 
@@ -237,7 +232,7 @@ async function register(request, response, body) {
     respond(response, 200);
   } catch (error) {
     console.error("Registration failed:", error);
-    respond(response, 500, { error: "Registration failed" });
+    respond(response, 400, { error: "Registration failed" });
   }
 }
 
@@ -257,13 +252,13 @@ async function notify(request, response, body) {
     return respond(response, 401, { error: "Invalid credentials" });
 
   let game = games.get(gameId);
-  if (!game ) // verificar se isto esta bem depois
-    return respond(response, 404, { error: "Invalid gameId" });
+  if (!game )
+    return respond(response, 400, { error: "Invalid gameId" });
   if (!game.players.includes(nick))
-    return respond(response, 401, { error: "Player not in game" });
+    return respond(response, 400, { error: "Player not in game" });
 
   const aux = processa(game, nick, position);
-  if (aux.erro) // verificar isto
+  if (aux.erro)
     return respond (response, 400, {error: aux.erro});
     
   game.data = estado(game, position, position); // data que vai no update
@@ -273,7 +268,7 @@ async function notify(request, response, body) {
 
   for (const ev of aux.eventos) {
     for (const stream of game.clientStreams.values()) {
-      sendEvent(stream, ev); // testar isto!
+      sendEvent(stream, ev);
     }
   }
     
@@ -295,8 +290,8 @@ async function draw(request, response, body) {
     return respond(response, 401, { error: "Invalid credentials" });
 
   let game = games.get(gameId);
-  if (!game ) // verificar se isto esta bem depois
-    respond(response, 401, { error: "Invalid gameId" });
+  if (!game )
+    return respond(response, 400, { error: "Invalid gameId" });
   if (!game.players.includes(nick))
     return respond(response, 401, { error: "Invalid credentials" });
 
@@ -335,7 +330,7 @@ async function leave(request, response, body) {
 
   let game = games.get(gameId);
   if (!game ) // verificar se isto esta bem depois
-    respond(response, 401, { error: "Invalid gameId" });
+    return respond(response, 400, { error: "Invalid gameId" });
   if (!game.players.includes(nick))
     return respond(response, 401, { error: "Invalid credentials" });
 
