@@ -526,8 +526,6 @@ class Jogo {
       this.semCaptura++;
     }
     this.sopravel = pos;
-    // if (cor === this.player) this.empateProposto = false;
-    // clearTimeout(this.afkTimer);
     this.vez = oposta(cor);
     this.iniciaJogada();
   }
@@ -711,7 +709,6 @@ class Jogo {
       this.eventSource.close();
     }
     clearTimeout(this.timer);
-    // clearTimeout(this.afkTimer);
     this.ativo = false;
     this.seq = null;
     this.sel = null;
