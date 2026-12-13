@@ -147,8 +147,12 @@
       <section class="modal">
         <a class="fechar" href="#">x</a>
         <h2 id="t-class">Classificações</h2>
-        <table>
-          <thead>
+        <div class="tabela-classificacoes">
+          <button class="btn ativo" id="btn-pessoal" type="button">Pessoal</button>
+          <button class="btn" id="btn-global" type="button">Global</button>
+        </div>
+        <table id = "tabela-pessoal">
+          <thead id="titulos-classificacoes">
             <tr>
               <th>Nível</th>
               <th>Vitórias</th>
@@ -156,7 +160,16 @@
               <th>Empates</th>
             </tr>
           </thead>
-          <tbody id="tab-classificacoes"></tbody>
+          <tbody id="tab-classificacoes-pessoal"></tbody>
+        </table>
+        <table id="tabela-global">
+          <thead>
+            <tr>
+              <th>Nick</th>
+              <th>Vitórias</th>
+            </tr>
+          </thead>
+          <tbody id="tab-classificacoes-global"></tbody>
         </table>
       </section>
     </div>

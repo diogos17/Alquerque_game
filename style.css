@@ -280,6 +280,15 @@ font: inherit;
 }
 .modal .btn { text-align: center; }
 
+.tabela-classificacoes {
+display: flex;
+gap: 8px;
+}
+.tabela-classificacoes .btn.ativo {
+background: var(--madeira);
+color: #fff;
+}
+
 table { width: 100%; border-collapse: collapse; }
 th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--painel-2); }
 th { color: var(--texto-suave); font-weight: 600; }
