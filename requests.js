@@ -1,7 +1,7 @@
 // const server_url = 'http://twserver.alunos.dcc.fc.up.pt:8008';
 // const server_url = 'http://localhost:8000';
-// const server_url = '.';
-const server_url = 'http://192.168.1.200:8000';
+const server_url = '.';
+// const server_url = 'http://192.168.1.200:8000';
 
 export async function message(response) {
     if (response.ok) {
